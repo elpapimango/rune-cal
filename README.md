@@ -37,5 +37,5 @@ the default 1 MiB.
 ## Spike notes (Task 4)
 
 Render the screens headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|picker|menu|res15|res10|res60|monday] --theme dark|light`.
-Zoom: the +/- buttons or Ctrl +/- (5, 10, 15, 20, 30, 60 minutes per row). Not yet: recurring icon, Join button,
-search, Week/Month views, real settings, Ctrl+wheel zoom.
+Zoom: Ctrl + mouse wheel (keeps the time under the pointer fixed), the +/- buttons or Ctrl +/- (5, 10, 15, 20, 30, 60 minutes per row). Not yet: recurring icon, Join button,
+search, Week/Month views, real settings.

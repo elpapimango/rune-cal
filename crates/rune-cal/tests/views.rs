@@ -1,10 +1,10 @@
 use jiff::civil::{Date, date};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
-use rune::{Env, Runtime};
+use rune::{Env, Mods, Runtime, WheelEvent};
 use rune_cal::{State, view};
 use rune_cal_core::fake::FakeProvider;
-use rune_cal_core::layout::{Offscreen, RESOLUTIONS, RowSpec, day_minutes, layout_day, zoom_in, zoom_out};
+use rune_cal_core::layout::{Offscreen, anchored_scroll, RESOLUTIONS, RowSpec, day_minutes, layout_day, zoom_in, zoom_out};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::provider::EventProvider;
 use rune_cal_core::weeks::{FirstDay, WeekNumbering};
@@ -135,4 +135,31 @@ fn date_picker_shows_week_number_column() {
     for i in 0..6 {
         assert!(rt.find(&format!("pk-wn-{i}")).is_some(), "week number row {i}");
     }
+}
+
+fn ctrl() -> Mods {
+    Mods { ctrl: true, cmd: true, ..Mods::default() }
+}
+
+#[test]
+fn ctrl_wheel_zooms_the_day_timeline_and_a_plain_wheel_does_not() {
+    let mut rt = runtime(state(today(), FirstDay::Sunday));
+    assert_eq!(rt.state.settings.resolution_min, 30);
+    rt.wheel_event(WheelEvent::new(0.0, 60.0).at(200.0, 400.0).mods(Mods::default()));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.settings.resolution_min, 30, "plain wheel scrolls");
+    rt.wheel_event(WheelEvent::new(0.0, 60.0).at(200.0, 400.0).mods(ctrl()));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.settings.resolution_min, 20, "ctrl + wheel up zooms in");
+    rt.wheel_event(WheelEvent::new(0.0, -60.0).at(200.0, 400.0).mods(ctrl()));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.settings.resolution_min, 30, "ctrl + wheel down zooms out");
+}
+
+#[test]
+fn zoom_keeps_the_time_under_the_pointer_fixed() {
+    // 100 px scrolled, pointer 50 px into the viewport, 1 px a minute zooming to 2 px a minute:
+    // the minute under the pointer is (100 + 50) / 1 = 150, which must stay at 50 px.
+    assert_eq!(anchored_scroll(100.0, 50.0, 1.0, 2.0), 250.0);
+    assert_eq!(anchored_scroll(0.0, 0.0, 1.0, 0.5), 0.0);
 }

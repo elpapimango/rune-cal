@@ -2,6 +2,7 @@
 
 pub mod chrome;
 pub mod fmt;
+pub mod placement;
 pub mod theme;
 pub mod views;
 
@@ -10,7 +11,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use rune::{Cx, El, KeyEvent, Tx, WindowBackdrop, col, el};
 use rune_cal_core::fake::FakeProvider;
-use rune_cal_core::layout::{RowSpec, day_minutes, zoom_in, zoom_out};
+use rune_cal_core::layout::{RowSpec, anchored_scroll, day_minutes, zoom_in, zoom_out};
 use rune_cal_core::model::CalendarId;
 use rune_cal_core::provider::EventProvider;
 use rune_cal_core::weeks::{FirstDay, WeekNumbering, default_numbering};
@@ -69,6 +70,12 @@ pub struct State {
     pub provider: Box<dyn EventProvider>,
     /// Scroll the Day timeline to the current time (or the first event) on the next poll.
     pub scroll_pending: bool,
+    /// Where the Day timeline is scrolled to, and how tall its viewport is (reported by Rune).
+    pub scroll_y: f32,
+    pub viewport_h: f32,
+    /// Set by a zoom: scroll here on the next poll so the anchored time stays put.
+    pub scroll_to_y: Option<f32>,
+    pub wheel_accum: f32,
 }
 
 impl State {
@@ -87,6 +94,10 @@ impl State {
             provider: Box::new(FakeProvider::new(today, tz.clone())),
             tz,
             scroll_pending: true,
+            scroll_y: 0.0,
+            viewport_h: 500.0,
+            scroll_to_y: None,
+            wheel_accum: 0.0,
         }
     }
 
@@ -112,14 +123,27 @@ impl State {
         RowSpec { resolution_min: s.resolution_min, start_min: start, end_min: end.max(start + 60) }
     }
 
+    /// One zoom step (`dir` > 0 zooms in), keeping the time `pointer_y` pixels below the top of
+    /// the timeline where it is (the middle of the viewport when `None`).
+    pub fn zoom_step(&mut self, dir: i32, pointer_y: Option<f32>) {
+        let old = self.settings.resolution_min;
+        let new = if dir > 0 { zoom_in(old) } else { zoom_out(old) };
+        if new == old {
+            return;
+        }
+        let py = pointer_y.unwrap_or(self.viewport_h / 2.0);
+        let y = anchored_scroll(self.scroll_y, py, views::day::px_per_min(old), views::day::px_per_min(new));
+        self.settings.resolution_min = new;
+        self.scroll_to_y = Some(y);
+        self.scroll_y = y;
+    }
+
     pub fn zoom_in(&mut self, _tx: &mut Tx) {
-        self.settings.resolution_min = zoom_in(self.settings.resolution_min);
-        self.scroll_pending = true;
+        self.zoom_step(1, None);
     }
 
     pub fn zoom_out(&mut self, _tx: &mut Tx) {
-        self.settings.resolution_min = zoom_out(self.settings.resolution_min);
-        self.scroll_pending = true;
+        self.zoom_step(-1, None);
     }
 }
 
@@ -161,6 +185,10 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
     let now = Timestamp::now();
     if now.as_second() - s.now.as_second() >= 30 && s.today == jiff::Zoned::now().date() {
         s.now = now;
+        changed = true;
+    }
+    if let Some(y) = s.scroll_to_y.take() {
+        tx.scroll_to("day-scroll", 0.0, y);
         changed = true;
     }
     if s.scroll_pending && s.view == ViewKind::Day {

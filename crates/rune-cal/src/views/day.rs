@@ -1,8 +1,7 @@
 //! The Day timeline: hour rows, event blocks, now-line, zoom buttons and all-day pills.
 
-use jiff::ToSpan;
 use rune::tok::{radius, space, type_};
-use rune::{Color, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
+use rune::{Color, El, ScrollPos, ScrollSpec, TextStyle, Tx, WheelEvent, col, el, row, text};
 
 use crate::theme::Tokens;
 use crate::{State, fmt};
@@ -70,7 +69,12 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
 
     let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).child(layer).children(now_line);
 
-    let mut scroll = col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false });
+    let mut scroll = col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false })
+        .on_scroll_offset_state(|s: &mut State, pos: ScrollPos, tx: &mut Tx| {
+            s.scroll_y = pos.offset[1];
+            s.viewport_h = pos.viewport[1];
+            tx.live_only();
+        });
     if before > 0 {
         scroll = scroll.child(marker("earlier", before, t));
     }
@@ -92,7 +96,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
         .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::LABEL).color(t.muted)))
         .child(zoom_button("zoom-in", "+", t, |s: &mut State, tx: &mut Tx| s.zoom_in(tx)));
 
-    let mut body = col().key("day-view").w_full().grow(1.0).child(el().w_full().grow(1.0).child(scroll).child(zoom));
+    let mut body = col().key("day-view").w_full().grow(1.0).child(area(scroll, zoom));
     if !all_day.is_empty() {
         let pills = row().w_full().px(16.0).py(space::S1).gap(space::S1).children(all_day.iter().map(|e| {
             let c = Color::srgb(s.color_of(&e.calendar));
@@ -189,4 +193,21 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
         .border(1.0, border)
         .child(el().w(4.0).h_full().fill(base))
         .child(el().grow(1.0).min_w(0.0).h_full().px(space::S2).py(2.0).child(content))
+}
+
+/// The scrolling timeline plus the zoom buttons. Ctrl + wheel zooms (a plain wheel falls
+/// through to the scroll view).
+fn area(scroll: El, zoom: El) -> El {
+    el().key("day-area").w_full().grow(1.0).child(scroll).child(zoom).on_wheel(|s: &mut State, e: WheelEvent, _| {
+        if !e.mods.ctrl {
+            return false;
+        }
+        s.wheel_accum += e.dy;
+        if s.wheel_accum.abs() >= 30.0 {
+            let dir = if s.wheel_accum > 0.0 { 1 } else { -1 };
+            s.wheel_accum = 0.0;
+            s.zoom_step(dir, Some(e.y));
+        }
+        true
+    })
 }

@@ -109,3 +109,9 @@ pub fn layout_day(events: &[Event], day: Date, tz: &TimeZone, rows: RowSpec) -> 
     items[cluster_start_idx..].iter_mut().for_each(|p| p.cols = n);
     items
 }
+
+/// The scroll offset that keeps the minute under `pointer_y` (pixels from the viewport top)
+/// in the same place when the scale changes from `old_ppm` to `new_ppm` pixels per minute.
+pub fn anchored_scroll(scroll_y: f32, pointer_y: f32, old_ppm: f32, new_ppm: f32) -> f32 {
+    ((scroll_y + pointer_y) / old_ppm * new_ppm - pointer_y).max(0.0)
+}
