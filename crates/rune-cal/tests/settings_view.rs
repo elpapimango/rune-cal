@@ -15,7 +15,7 @@ fn state(path: Option<std::path::PathBuf>) -> State {
 }
 
 fn runtime(s: State) -> Runtime<State> {
-    let mut rt = Runtime::new(s, view, (420.0, 720.0), Env { system_dark: true, scale: 1.0 });
+    let mut rt = Runtime::new(s, view, (420.0, 1800.0), Env { system_dark: true, scale: 1.0 });
     rt.frame(1.0 / 60.0);
     rt
 }
