@@ -1,6 +1,6 @@
 //! `cargo run -p rune-cal` opens the window; `-- --snap out.png` renders it headless.
 
-use rune::{App, AppSpec, ColorScheme, Titlebar, WindowBackdrop, WindowOptions};
+use rune::{App, AppHandle, AppSpec, ColorScheme, Titlebar, Tray, TrayEvent, TrayIcon, TraySpec, WindowBackdrop, WindowOptions};
 use rune_cal::{State, ViewKind, on_key, poll, view};
 use rune_cal_core::weeks::{FirstDay, WeekNumbering};
 
@@ -49,10 +49,46 @@ fn main() {
         ..AppSpec::new("rune-cal", (420.0, 720.0), State::default, view)
     };
     rune::set_app_id("dev.runecal.app");
-    App::new(spec)
+    let app = App::new(spec)
         .color_scheme(ColorScheme::System)
         .window_options(window_options())
         .window_backdrop(WindowBackdrop::Mica)
-        .titlebar(Titlebar::new(44.0).controls(false))
-        .run();
+        .titlebar(Titlebar::new(44.0).controls(false));
+    let handle = app.handle();
+    app.on_ready(move |_| install_tray(handle.clone())).run();
+}
+
+/// Shows the panel (above the tray, when the click came from there) or minimizes it.
+fn toggle(h: &AppHandle<State>, from_click: bool) {
+    if h.is_minimized() == Some(true) || !h.is_visible() {
+        #[cfg(windows)]
+        if from_click {
+            use rune_cal::placement::{place, win};
+            if let Some(work) = win::work_area() {
+                let k = win::scale();
+                let (x, y, ..) = place(work, win::cursor(), ((420.0 * k) as i32, (720.0 * k) as i32), (12.0 * k) as i32);
+                h.set_position((x, y));
+            }
+        }
+        let _ = from_click;
+        h.open();
+    } else {
+        h.minimize();
+    }
+}
+
+fn install_tray(h: AppHandle<State>) {
+    use rune_cal::tray::{QUIT, TOGGLE, icon_rgba, menu};
+    let spec = TraySpec::new("dev.runecal.app", "rune-cal", TrayIcon::rgba(32, 32, icon_rgba(32))).tooltip("rune-cal").menu(menu());
+    let result = Tray::new(spec, move |ev| match ev {
+        TrayEvent::Activate { .. } => toggle(&h, true),
+        TrayEvent::Menu(id) if id == TOGGLE => toggle(&h, false),
+        TrayEvent::Menu(id) if id == QUIT => h.quit(),
+        _ => {}
+    });
+    match result {
+        // The icon lives as long as the app does.
+        Ok(tray) => std::mem::forget(tray),
+        Err(e) => eprintln!("rune-cal: no tray icon: {e:?}"),
+    }
 }

@@ -187,8 +187,9 @@ Each source has a name, a colour, an on/off switch and a refresh interval.
 
 From the owner: the Microsoft 365 companion is not a tray app. It is pinned to
 the taskbar and opens and closes from its taskbar icon, and with the icon first
-on the taskbar Win+1 does the same. rune-cal works the same way, and there is
-no tray icon and no global hotkey in v1.
+on the taskbar Win+1 does the same. rune-cal works the same way, with a tray icon as well (owner request
+2026-12-20: it keeps the app reachable even if the button is unpinned). There is no
+global hotkey in v1.
 
 - rune-cal is an ordinary app with a taskbar button. The owner pins it, and
   clicking the button, or Win+N for its position, opens it when it is minimized,
@@ -322,3 +323,15 @@ stay readable in both.
 - The settings screen layout, and how the frameless window keeps normal
   taskbar minimize/restore behaviour.
 - How Rune is pinned and which toolchain is used.
+
+### Tray icon (owner request 2026-12-20)
+
+- A tray icon is always present: a click shows the panel (above the taskbar) or
+  minimizes it; the menu has "Show or hide rune-cal" and "Quit". The taskbar button
+  stays the main way in; the tray is the second one. Quit exists here and in the
+  "..." menu; closing the window never quits.
+- Opening position: the window opens above the taskbar button, found through
+  Windows UI Automation, so the pointer never has to be on it and is never moved;
+  the pointer position is only a fallback, and the screen centre the last one.
+- A setting to hide the tray icon is my call: not in v1 (one more setting to
+  test); cost if wrong: an icon the owner cannot remove.

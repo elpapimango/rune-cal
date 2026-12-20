@@ -4,6 +4,7 @@ pub mod chrome;
 pub mod fmt;
 pub mod placement;
 pub mod theme;
+pub mod tray;
 pub mod views;
 
 use jiff::civil::Date;
