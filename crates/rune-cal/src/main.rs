@@ -39,6 +39,10 @@ fn initial_state() -> State {
     let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::InMemoryStore::default());
     let mut s = State::real(now.date(), now.timestamp(), now.time_zone().clone(), dir, secrets);
     s.settings_path = State::default_settings_path();
+    #[cfg(windows)]
+    if let Ok(exe) = std::env::current_exe() {
+        s.autostart = Some((Box::new(rune_cal::autostart::HkcuRun), exe));
+    }
     if let Some(p) = &s.settings_path {
         s.app = rune_cal_core::settings::Settings::load(p);
         s.apply_settings();
@@ -57,7 +61,7 @@ fn main() {
         return;
     }
     // One window only: a second launch brings the running one forward and exits.
-    if !std::env::args().skip(1).any(|a| a.starts_with("--")) && !rune::single_instance("dev.runecal.app") {
+    if !std::env::args().skip(1).any(|a| a.starts_with("--") && a != "--minimized") && !rune::single_instance("dev.runecal.app") {
         return;
     }
     let spec = AppSpec {
@@ -108,6 +112,10 @@ fn main() {
     let handle = app.handle();
     app.on_ready(move |_| {
         install_tray(handle.clone());
+        // Started by Windows at sign-in: stay out of the way until the taskbar icon is clicked.
+        if std::env::args().any(|a| a == "--minimized") {
+            handle.minimize();
+        }
         install_toast_clicks(handle.clone());
     })
     .run();

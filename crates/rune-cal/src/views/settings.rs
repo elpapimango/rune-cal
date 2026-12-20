@@ -153,6 +153,7 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                 segment(t, "set-focus-stay", "Stay open", a.focus_loss == FocusLoss::Stay, |a| a.focus_loss = FocusLoss::Stay),
                 segment(t, "set-focus-minimize", "Minimize", a.focus_loss == FocusLoss::Minimize, |a| a.focus_loss = FocusLoss::Minimize),
             ]),
+            switch_row(t, "set-start-windows", "Start with Windows", "Starts minimized when you sign in", a.start_with_windows, |a| a.start_with_windows = !a.start_with_windows),
             segmented(t, "When you close it", vec![
                 segment(t, "set-close-minimize", "Minimize", a.close_action == CloseAction::Minimize, |a| a.close_action = CloseAction::Minimize),
                 segment(t, "set-close-quit", "Quit", a.close_action == CloseAction::Quit, |a| a.close_action = CloseAction::Quit),

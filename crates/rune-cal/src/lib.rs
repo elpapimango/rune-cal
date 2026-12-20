@@ -1,5 +1,6 @@
 //! rune-cal: a read-only calendar panel built with Rune.
 
+pub mod autostart;
 pub mod chrome;
 pub mod fmt;
 pub mod placement;
@@ -103,6 +104,8 @@ pub struct State {
     pub search: TextEdit,
     /// Whether reminders are announced (real calendars only; the sample data never notifies).
     pub reminders_on: bool,
+    /// The Run key and the program it should start; `None` leaves the registry alone (tests, sample data).
+    pub autostart: Option<(Box<dyn autostart::RunKey>, std::path::PathBuf)>,
     pub fired: rune_cal_core::reminders::FiredSet,
     pub fired_path: Option<std::path::PathBuf>,
     pub reminder_checked_at: i64,
@@ -149,6 +152,7 @@ impl State {
             status_fp: 0,
             search: TextEdit::new(""),
             reminders_on: false,
+            autostart: None,
             fired: Default::default(),
             fired_path: None,
             reminder_checked_at: 0,
@@ -186,7 +190,15 @@ impl State {
 
     /// Changes a setting, applies it to the views and writes the file.
     pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
+        let before = self.app.start_with_windows;
         f(&mut self.app);
+        if self.app.start_with_windows != before {
+            if let Some((key, exe)) = &self.autostart {
+                if let Err(e) = autostart::apply(key.as_ref(), self.app.start_with_windows, exe) {
+                    eprintln!("rune-cal: could not change start with Windows: {e}");
+                }
+            }
+        }
         if let Some(m) = &self.manager {
             m.set_default_poll(self.app.poll_default);
         }
