@@ -14,6 +14,22 @@ Rune is pinned to `dev` rev `e4fb82817c21cc588fb3e358fd97b700a3b9e56b` (workspac
 edition 2024; the installed stable toolchain (1.100) builds it, so there is no `rust-toolchain.toml`.
 First build takes about 10 minutes.
 
-## Taskbar checklist (Task 3, filled in by hand)
+## Taskbar checklist (Task 3)
 
-(see below once Task 3 is done)
+Checked by script on a real window (debug build, Windows 11):
+
+- [x] top-level window with caption, minimize, maximize, size box and system menu styles
+- [x] `WS_EX_APPWINDOW` set, not a tool window, so it has a taskbar button
+- [x] minimize and restore work (`ShowWindow`)
+- [x] rounded corners and thin border, light and dark themes render (see `snaps/` when built)
+
+Still to confirm by hand (a script cannot click the real taskbar):
+
+- [ ] clicking the pinned taskbar button minimizes the active window and restores a minimized one
+- [ ] Win+1 (or the pinned position) does the same
+- [ ] Alt+Tab lists it; Win+arrow snapping works
+- [ ] Mica shows through when the window is focused (Windows 11 22H2 or later)
+
+Notes: Rune's own caption buttons are used (`Titlebar::controls`), which keeps Snap and Alt+Space.
+`crates/rune-cal/build.rs` raises the main-thread stack to 16 MiB because Rune's debug builds overflow
+the default 1 MiB.
