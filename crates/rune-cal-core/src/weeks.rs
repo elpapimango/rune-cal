@@ -55,3 +55,13 @@ pub fn month_grid(month_first: Date, first: FirstDay) -> Vec<[Date; 7]> {
         .map(|r| std::array::from_fn(|c| start.checked_add((r * 7 + c as i64).days()).unwrap()))
         .collect()
 }
+
+pub fn is_weekend(d: Date) -> bool {
+    matches!(d.weekday(), jiff::civil::Weekday::Saturday | jiff::civil::Weekday::Sunday)
+}
+
+/// The Monday of `d`'s work week; a Saturday or Sunday belongs to the work week that follows.
+pub fn work_week_start(d: Date) -> Date {
+    let monday = week_start(d, FirstDay::Monday);
+    if is_weekend(d) { monday.checked_add(7.days()).unwrap() } else { monday }
+}

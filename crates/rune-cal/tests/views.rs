@@ -94,6 +94,7 @@ fn zoom_steps_walk_5_10_15_20_30_60_and_stop_at_ends() {
 fn state(selected: Date, first: FirstDay) -> State {
     let mut s = State::fake(today(), at(today(), 10, 7), tz());
     s.selected = selected;
+    s.settings.show_weekends = true;
     s.settings.first_day = first;
     s.settings.numbering = if first == FirstDay::Monday { WeekNumbering::Iso } else { WeekNumbering::Us };
     s
@@ -162,4 +163,41 @@ fn zoom_keeps_the_time_under_the_pointer_fixed() {
     // the minute under the pointer is (100 + 50) / 1 = 150, which must stay at 50 px.
     assert_eq!(anchored_scroll(100.0, 50.0, 1.0, 2.0), 250.0);
     assert_eq!(anchored_scroll(0.0, 0.0, 1.0, 0.5), 0.0);
+}
+
+fn work_week_state(selected: Date) -> State {
+    let mut s = State::fake(today(), at(today(), 10, 7), tz());
+    s.selected = selected;
+    assert!(!s.settings.show_weekends, "the work week is the default");
+    s
+}
+
+#[test]
+fn work_week_strip_shows_monday_to_friday_only() {
+    let rt = runtime(work_week_state(today())); // Monday 2026-12-21
+    for d in 21..=25 {
+        assert!(rt.find(&format!("wk-2026-12-{d}")).is_some(), "day {d}");
+    }
+    assert!(rt.find("wk-2026-12-20").is_none(), "no Sunday");
+    assert!(rt.find("wk-2026-12-26").is_none(), "no Saturday");
+}
+
+#[test]
+fn work_week_strip_on_a_weekend_shows_the_following_work_week() {
+    let rt = runtime(work_week_state(date(2026, 12, 20))); // Sunday
+    assert!(rt.find("wk-2026-12-21").is_some());
+    assert!(rt.find("wk-2026-12-25").is_some());
+    assert!(rt.find("wk-2026-12-20").is_none());
+}
+
+#[test]
+fn date_picker_hides_weekend_columns_in_the_work_week() {
+    let mut s = work_week_state(today());
+    s.picker_open = true;
+    s.picker_month = date(2026, 12, 1);
+    let rt = runtime(s);
+    assert!(rt.find("pk-2026-12-23").is_some());
+    assert!(rt.find("pk-2026-12-26").is_none(), "Saturday");
+    assert!(rt.find("pk-2026-12-27").is_none(), "Sunday");
+    assert!(rt.find("pk-wn-0").is_some(), "week numbers stay");
 }

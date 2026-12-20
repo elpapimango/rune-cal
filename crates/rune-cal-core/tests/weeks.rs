@@ -1,5 +1,5 @@
 use jiff::civil::date;
-use rune_cal_core::weeks::{FirstDay, WeekNumbering, month_grid, week_number, week_start};
+use rune_cal_core::weeks::{FirstDay, WeekNumbering, is_weekend, month_grid, week_number, week_start, work_week_start};
 
 #[test]
 fn iso_week_of_2026_12_21_is_52() {
@@ -37,4 +37,19 @@ fn month_grid_is_six_rows_of_seven_starting_on_the_first_day() {
     assert_eq!(g[5][6], date(2027, 1, 10));
     let g = month_grid(date(2026, 12, 1), FirstDay::Sunday);
     assert_eq!(g[0][0], date(2026, 11, 29));
+}
+
+#[test]
+fn work_week_starts_on_monday_and_weekends_roll_forward() {
+    assert_eq!(work_week_start(date(2026, 12, 23)), date(2026, 12, 21)); // Wednesday
+    assert_eq!(work_week_start(date(2026, 12, 21)), date(2026, 12, 21)); // Monday
+    assert_eq!(work_week_start(date(2026, 12, 25)), date(2026, 12, 21)); // Friday
+    assert_eq!(work_week_start(date(2026, 12, 26)), date(2026, 12, 28)); // Saturday
+    assert_eq!(work_week_start(date(2026, 12, 20)), date(2026, 12, 21)); // Sunday
+}
+
+#[test]
+fn weekends_are_saturday_and_sunday() {
+    assert!(is_weekend(date(2026, 12, 20)) && is_weekend(date(2026, 12, 26)));
+    assert!(!is_weekend(date(2026, 12, 21)) && !is_weekend(date(2026, 12, 25)));
 }

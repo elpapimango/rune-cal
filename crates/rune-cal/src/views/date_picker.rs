@@ -6,13 +6,16 @@ use rune::{El, TextStyle, col, el, row, text};
 
 use crate::State;
 use crate::theme::Tokens;
-use rune_cal_core::weeks::{month_grid, week_number};
+use rune_cal_core::weeks::{FirstDay, is_weekend, month_grid, week_number};
 
 const CELL: f32 = 40.0;
 
 pub fn date_picker(s: &State, t: &Tokens) -> El {
     let month = s.picker_month;
-    let grid = month_grid(month, s.settings.first_day);
+    let weekends = s.settings.show_weekends;
+    // Without weekends the grid starts on Monday whatever the first-day setting says.
+    let grid = month_grid(month, if weekends { s.settings.first_day } else { FirstDay::Monday });
+    let shown = |d: &&jiff::civil::Date| weekends || !is_weekend(**d);
     let nav = |key: &'static str, glyph: &'static str, months: i64| {
         el().key(key)
             .role("button")
@@ -36,7 +39,7 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
     let head = row()
         .w_full()
         .child(el().size(CELL, 28.0).center().child(text("W").font(type_::LABEL).color(t.muted)))
-        .children(grid[0].iter().map(|d| {
+        .children(grid[0].iter().filter(shown).map(|d| {
             el().grow(1.0).h(28.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::LABEL).color(t.text))
         }));
     let rows = grid.iter().enumerate().map(|(i, week)| {
@@ -49,7 +52,7 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
                     .center()
                     .child(text(wn.to_string()).font(type_::LABEL).color(t.muted)),
             )
-            .children(week.iter().map(|d| {
+            .children(week.iter().filter(shown).map(|d| {
                 let d = *d;
                 let in_month = d.month() == month.month();
                 let selected = d == s.selected;

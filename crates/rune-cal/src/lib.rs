@@ -35,6 +35,8 @@ impl ViewKind {
 /// The view-related settings. Task 5 maps these from the real `Settings`.
 #[derive(Clone, Debug)]
 pub struct ViewSettings {
+    /// Show Saturday and Sunday. Off by default: the panel shows the work week, Monday to Friday.
+    pub show_weekends: bool,
     pub first_day: FirstDay,
     pub numbering: WeekNumbering,
     pub resolution_min: u32,
@@ -46,6 +48,7 @@ pub struct ViewSettings {
 impl Default for ViewSettings {
     fn default() -> Self {
         Self {
+            show_weekends: false,
             first_day: FirstDay::Sunday,
             numbering: default_numbering(FirstDay::Sunday),
             resolution_min: 30,

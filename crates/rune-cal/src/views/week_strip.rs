@@ -6,11 +6,15 @@ use rune::{El, TextStyle, col, el, row, text};
 
 use crate::State;
 use crate::theme::Tokens;
-use rune_cal_core::weeks::week_start;
+use rune_cal_core::weeks::{week_start, work_week_start};
 
 pub fn week_strip(s: &State, t: &Tokens) -> El {
-    let start = week_start(s.selected, s.settings.first_day);
-    let cells = (0..7).map(|i| {
+    let (start, days) = if s.settings.show_weekends {
+        (week_start(s.selected, s.settings.first_day), 7)
+    } else {
+        (work_week_start(s.selected), 5)
+    };
+    let cells = (0..days).map(|i| {
         let d = start.checked_add(i.days()).unwrap();
         let selected = d == s.selected;
         let is_today = d == s.today;

@@ -20,7 +20,7 @@ using Rune is part of the point.
   were supplied by the owner; see "Look" below).
 - Pulls from several sources at once, merged, each with its own name and colour.
 - Light and dark theme (light, dark, follow system).
-- Week numbers, and a configurable first day of the week (Sunday or Monday).
+- Week numbers, and a configurable first day of the week (Sunday or Monday). Only the work week (Monday to Friday) shows by default; weekends are a setting.
 - Modern window: Windows 11 Mica/Acrylic backdrop, rounded corners, thin border,
   custom (frameless) title bar, in the style of the Claude Code window on Windows.
 - Opens instantly from a disk cache and works offline; refreshes in the background.
@@ -276,6 +276,18 @@ so that is built first with fake events, inside the two-crate structure.
   first day is Monday, US when Sunday.
 - Week numbers show in the month grid (a "W" column) and as a label in the week
   strip header.
+
+### Work week (owner request 2026-12-20)
+
+- Only the work week shows: Monday to Friday. This is the default, with a setting
+  "Show weekends" (off by default) that brings back Saturday and Sunday.
+- It applies to the week strip, the date picker, and the Week and Month views.
+  Without weekends the week always starts on Monday, whatever the first-day setting
+  says; the first-day setting matters when weekends are shown, and for US week
+  numbers (the number is that of the first-day week containing the Monday).
+- A Saturday or Sunday can still be selected (for example "Today" on a weekend,
+  or from a link). The Day and Agenda views show that day, and the week strip
+  shows the work week that follows it with nothing highlighted. My call.
 
 ### Themes
 
