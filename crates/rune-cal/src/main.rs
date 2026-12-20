@@ -95,6 +95,9 @@ fn main() {
         ..AppSpec::new("rune-cal", (420.0, 720.0), initial_state, view)
     };
     rune::set_app_id("dev.runecal.app");
+    if !std::env::args().any(|a| a == "--fake" || a == "--snap") {
+        rune_cal::toast::register();
+    }
     let app = App::new(spec)
         .color_scheme(ColorScheme::System)
         .window_options(window_options())
@@ -103,7 +106,11 @@ fn main() {
         .on_window_event(on_window_event)
         .titlebar(Titlebar::new(44.0).controls(false));
     let handle = app.handle();
-    app.on_ready(move |_| install_tray(handle.clone())).run();
+    app.on_ready(move |_| {
+        install_tray(handle.clone());
+        install_toast_clicks(handle.clone());
+    })
+    .run();
 }
 
 /// Shows the panel (above the tray, when the click came from there) or minimizes it.
@@ -142,4 +149,15 @@ fn install_tray(h: AppHandle<State>) {
         Ok(tray) => std::mem::forget(tray),
         Err(e) => eprintln!("rune-cal: no tray icon: {e:?}"),
     }
+}
+
+/// A click on a reminder toast: the Join button opens the link, the toast itself shows the panel.
+fn install_toast_clicks(h: AppHandle<State>) {
+    rune_notify::on_click(move |click| match rune_cal::toast::activation(&click) {
+        rune_cal::toast::Activation::Join(link) => {
+            let in_app = State::default_settings_path().map(|p| rune_cal_core::settings::Settings::load(&p).open_teams_zoom_in_app).unwrap_or(true);
+            rune_cal::sources_state::open_link(&link, in_app);
+        }
+        rune_cal::toast::Activation::Show => h.open(),
+    });
 }

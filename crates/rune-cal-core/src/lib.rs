@@ -5,6 +5,7 @@ pub mod fetch;
 pub mod model;
 pub mod provider;
 pub mod query;
+pub mod reminders;
 pub mod recur;
 pub mod secrets;
 pub mod settings;

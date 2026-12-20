@@ -74,3 +74,17 @@ fn invalid_values_are_clamped() {
     std::fs::write(&path, "poll_minutes = 1\n").unwrap();
     assert_eq!(Settings::load(&path).poll_default, Some(Duration::from_secs(5 * 60)), "poll has a 5 minute floor");
 }
+
+#[test]
+fn reminder_mode_defaults_to_the_calendars_own_and_round_trips() {
+    use rune_cal_core::settings::ReminderMode;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    assert_eq!(Settings::default().reminder_mode, ReminderMode::Calendar);
+    let mut s = Settings::default();
+    s.reminder_mode = ReminderMode::Off;
+    s.save(&path).unwrap();
+    assert_eq!(Settings::load(&path).reminder_mode, ReminderMode::Off);
+    std::fs::write(&path, "poll_minutes = 15\n").unwrap();
+    assert_eq!(Settings::load(&path).reminder_mode, ReminderMode::Calendar, "an older file has no mode");
+}

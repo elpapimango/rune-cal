@@ -10,4 +10,5 @@ version = "0.1.0"
 [workspace.dependencies]
 # Pinned to a `dev` revision, as Rune asks (dev is never rewritten).
 rune = { git = "https://github.com/anomalyco/rune", rev = "e4fb82817c21cc588fb3e358fd97b700a3b9e56b" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "e4fb82817c21cc588fb3e358fd97b700a3b9e56b" }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }

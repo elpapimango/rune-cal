@@ -366,3 +366,12 @@ fn agenda_shows_a_join_button_only_for_events_with_a_meeting_link() {
     assert!(rt.find(&format!("join-{with_id}")).is_some());
     assert!(rt.find(&format!("join-{without_id}")).is_none());
 }
+
+#[test]
+fn due_reminders_come_from_the_provider_once() {
+    let mut s = State::fake(today(), at(today(), 11, 56), tz());
+    s.reminders_on = true;
+    let first = s.check_reminders(at(today(), 11, 56));
+    assert!(first.iter().any(|r| r.event.title == "Lunch"), "Lunch starts at 12:00");
+    assert!(s.check_reminders(at(today(), 11, 57)).is_empty(), "not repeated");
+}

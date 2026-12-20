@@ -71,13 +71,27 @@ pub struct Status {
 }
 
 impl State {
+    /// The reminders due at `now` (at most `LOOKBACK` late). They are marked as fired and saved.
+    pub fn check_reminders(&mut self, now: Timestamp) -> Vec<rune_cal_core::reminders::Reminder> {
+        use jiff::SignedDuration;
+        use rune_cal_core::reminders::{ReminderRules, due_reminders};
+        let rules = ReminderRules::from_saved(&self.app.reminder_rules, self.app.reminder_mode);
+        let lookback = SignedDuration::from_mins(15);
+        let from = now - lookback;
+        let to = now + SignedDuration::from_hours(24);
+        let events = self.provider.events_in(from, to);
+        let due = due_reminders(&events, &|_| None, &rules, &mut self.fired, now, lookback);
+        if !due.is_empty() {
+            if let Some(p) = &self.fired_path {
+                let _ = self.fired.save(p);
+            }
+        }
+        due
+    }
+
     /// Opens a link from calendar data through Windows, if the allowlist accepts it.
     pub fn open_link(&self, url: &str) {
-        use rune_cal_core::links::{LinkAction, classify_link};
-        match classify_link(url, self.app.open_teams_zoom_in_app) {
-            LinkAction::Open(u) => open_in_windows(&u),
-            LinkAction::Refuse => eprintln!("rune-cal: refused to open a link with an unsupported address"),
-        }
+        open_link(url, self.app.open_teams_zoom_in_app);
     }
 
     /// A state over the real sources kept in `dir` (`sources.toml`, `cache/`); addresses are in `secrets`.
@@ -92,6 +106,10 @@ impl State {
         s.manager = Some(manager);
         s.sources = sources;
         s.sources_path = Some(path);
+        let fired_path = dir.join("fired.toml");
+        s.fired = rune_cal_core::reminders::FiredSet::load(&fired_path);
+        s.fired_path = Some(fired_path);
+        s.reminders_on = true;
         s
     }
 
@@ -244,7 +262,7 @@ impl State {
 }
 
 #[cfg(windows)]
-fn open_in_windows(url: &str) {
+pub fn open_in_windows(url: &str) {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
     let (verb, target) = (wide("open"), wide(url));
@@ -254,4 +272,13 @@ fn open_in_windows(url: &str) {
 }
 
 #[cfg(not(windows))]
-fn open_in_windows(_url: &str) {}
+pub fn open_in_windows(_url: &str) {}
+
+/// Opens a link through Windows if the allowlist accepts it.
+pub fn open_link(url: &str, teams_zoom_in_app: bool) {
+    use rune_cal_core::links::{LinkAction, classify_link};
+    match classify_link(url, teams_zoom_in_app) {
+        LinkAction::Open(u) => open_in_windows(&u),
+        LinkAction::Refuse => eprintln!("rune-cal: refused to open a link with an unsupported address"),
+    }
+}

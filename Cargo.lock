@@ -550,6 +550,7 @@ dependencies = [
  "jiff",
  "rune",
  "rune-cal-core",
+ "rune-notify",
  "tempfile",
  "windows",
  "windows-sys",
@@ -839,6 +840,19 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=e4fb82817c21cc588fb3e358fd97b700a3b9e56b#e4fb82817c21cc588fb3e358fd97b700a3b9e56b"
 dependencies = [
  "rune-alloc",
+]
+
+[[package]]
+name = "rune-notify"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=e4fb82817c21cc588fb3e358fd97b700a3b9e56b#e4fb82817c21cc588fb3e358fd97b700a3b9e56b"
+dependencies = [
+ "js-sys",
+ "rune-core",
+ "rune-dbus",
+ "rune-objc",
+ "rune-win32",
+ "wasm-bindgen",
 ]
 
 [[package]]

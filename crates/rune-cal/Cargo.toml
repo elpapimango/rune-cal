@@ -8,6 +8,7 @@ version.workspace = true
 rune = { workspace = true, default-features = true }
 rune-cal-core = { path = "../rune-cal-core", features = ["fake"] }
 jiff.workspace = true
+rune-notify.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_UI_Accessibility", "Win32_System_Com", "Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }

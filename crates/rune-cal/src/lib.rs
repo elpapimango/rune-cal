@@ -5,6 +5,7 @@ pub mod fmt;
 pub mod placement;
 pub mod sources_state;
 pub mod theme;
+pub mod toast;
 pub mod tray;
 pub mod views;
 pub mod window_state;
@@ -100,6 +101,11 @@ pub struct State {
     pub status_fp: u64,
     /// The search box; a non-blank search replaces the day with its results.
     pub search: TextEdit,
+    /// Whether reminders are announced (real calendars only; the sample data never notifies).
+    pub reminders_on: bool,
+    pub fired: rune_cal_core::reminders::FiredSet,
+    pub fired_path: Option<std::path::PathBuf>,
+    pub reminder_checked_at: i64,
     /// Scroll the Day timeline to the current time (or the first event) on the next poll.
     pub scroll_pending: bool,
     /// Where the Day timeline is scrolled to, and how tall its viewport is (reported by Rune).
@@ -142,6 +148,10 @@ impl State {
             edit_url: TextEdit::default().secure(),
             status_fp: 0,
             search: TextEdit::new(""),
+            reminders_on: false,
+            fired: Default::default(),
+            fired_path: None,
+            reminder_checked_at: 0,
             tz,
             scroll_pending: true,
             scroll_y: 0.0,
@@ -343,9 +353,17 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
         changed = true;
     }
     let fp = s.status_fingerprint();
-    if fp != s.status_fp {
+    let refreshed = fp != s.status_fp;
+    if refreshed {
         s.status_fp = fp;
         changed = true;
+    }
+    // Reminders: every 30 seconds, and straight after a refresh brought new events.
+    if s.reminders_on && (refreshed || now.as_second() - s.reminder_checked_at >= 30) {
+        s.reminder_checked_at = now.as_second();
+        for r in s.check_reminders(now) {
+            toast::show(&r, &s.tz);
+        }
     }
     if s.scheme_applied != Some(s.app.theme) {
         s.scheme_applied = Some(s.app.theme);

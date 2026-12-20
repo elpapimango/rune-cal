@@ -31,7 +31,17 @@ pub enum CloseAction {
     Quit,
 }
 
-/// Placeholder until Task 15: minutes before the start, and whether to also notify at the start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReminderMode {
+    /// The alarms in the calendar's own data, with my times where an event has none.
+    Calendar,
+    /// Only my times.
+    Mine,
+    Off,
+}
+
+/// My reminder times: minutes before the start, and whether to also notify at the start.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReminderRules {
     pub before_min: Vec<u32>,
@@ -61,6 +71,7 @@ pub struct Settings {
     pub open_teams_zoom_in_app: bool,
     pub start_with_windows: bool,
     pub reminder_rules: ReminderRules,
+    pub reminder_mode: ReminderMode,
 }
 
 impl Default for Settings {
@@ -80,6 +91,7 @@ impl Default for Settings {
             open_teams_zoom_in_app: true,
             start_with_windows: false,
             reminder_rules: ReminderRules::default(),
+            reminder_mode: ReminderMode::Calendar,
         }
     }
 }
@@ -104,6 +116,7 @@ struct Raw {
     open_teams_zoom_in_app: bool,
     start_with_windows: bool,
     reminder_rules: ReminderRules,
+    reminder_mode: ReminderMode,
 }
 
 impl Default for Raw {
@@ -129,6 +142,7 @@ impl From<&Settings> for Raw {
             open_teams_zoom_in_app: s.open_teams_zoom_in_app,
             start_with_windows: s.start_with_windows,
             reminder_rules: s.reminder_rules.clone(),
+            reminder_mode: s.reminder_mode,
         }
     }
 }
@@ -153,6 +167,7 @@ impl From<Raw> for Settings {
             open_teams_zoom_in_app: r.open_teams_zoom_in_app,
             start_with_windows: r.start_with_windows,
             reminder_rules: r.reminder_rules,
+            reminder_mode: r.reminder_mode,
         }
     }
 }

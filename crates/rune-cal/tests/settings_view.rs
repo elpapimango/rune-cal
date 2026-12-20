@@ -92,3 +92,21 @@ fn clicking_a_menu_item_still_works_with_the_scrim_behind() {
     press(&mut rt, "menu-settings");
     assert!(rt.state.settings_open);
 }
+
+#[test]
+fn reminder_settings_change_the_saved_mode_and_times() {
+    use rune_cal_core::settings::ReminderMode;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    let mut s = state(Some(path.clone()));
+    s.settings_open = true;
+    // A tall window, so the card at the end of the list is on screen.
+    let mut rt = Runtime::new(s, view, (420.0, 1800.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(1.0 / 60.0);
+    press(&mut rt, "set-rem-mine");
+    press(&mut rt, "set-rem-15");
+    press(&mut rt, "set-rem-at-start");
+    let a = &rt.state.app;
+    assert_eq!((a.reminder_mode, a.reminder_rules.before_min.clone(), a.reminder_rules.at_start), (ReminderMode::Mine, vec![15], false));
+    assert_eq!(rune_cal_core::settings::Settings::load(&path).reminder_mode, ReminderMode::Mine, "saved");
+}

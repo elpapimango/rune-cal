@@ -3,7 +3,7 @@
 
 use rune::tok::{radius, space, type_};
 use rune::{Color, El, ScrollSpec, col, el, row, text};
-use rune_cal_core::settings::{CloseAction, FocusLoss, Settings, ThemeChoice};
+use rune_cal_core::settings::{CloseAction, FocusLoss, ReminderMode, Settings, ThemeChoice};
 use rune_cal_core::weeks::{FirstDay, default_numbering};
 use std::time::Duration;
 
@@ -180,6 +180,20 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                 }),
                 segment(t, "set-hours-all", "All day", a.all_day_hours, |a| a.all_day_hours = true),
             ]),
+        ]))
+        .child(card(t, "Reminders", vec![
+            segmented(t, "Remind me", vec![
+                segment(t, "set-rem-calendar", "Calendar's own", a.reminder_mode == ReminderMode::Calendar, |a| a.reminder_mode = ReminderMode::Calendar),
+                segment(t, "set-rem-mine", "My times", a.reminder_mode == ReminderMode::Mine, |a| a.reminder_mode = ReminderMode::Mine),
+                segment(t, "set-rem-off", "Off", a.reminder_mode == ReminderMode::Off, |a| a.reminder_mode = ReminderMode::Off),
+            ]),
+            segmented(t, "My time before the start", vec![
+                segment(t, "set-rem-5", "5 min", a.reminder_rules.before_min == [5], |a| a.reminder_rules.before_min = vec![5]),
+                segment(t, "set-rem-10", "10 min", a.reminder_rules.before_min == [10], |a| a.reminder_rules.before_min = vec![10]),
+                segment(t, "set-rem-15", "15 min", a.reminder_rules.before_min == [15], |a| a.reminder_rules.before_min = vec![15]),
+                segment(t, "set-rem-none", "None", a.reminder_rules.before_min.is_empty(), |a| a.reminder_rules.before_min = vec![]),
+            ]),
+            switch_row(t, "set-rem-at-start", "Also at the start", "A second reminder when the event begins", a.reminder_rules.at_start, |a| a.reminder_rules.at_start = !a.reminder_rules.at_start),
         ]));
 
     col()
