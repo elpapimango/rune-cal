@@ -386,6 +386,7 @@ pub fn parse_ics(bytes: &[u8]) -> ParsedCalendar {
                             let one = Line { name: line.name.clone(), params: line.params.clone(), value: part.to_string() };
                             match parse_time(&one, &vtimezones) {
                                 Ok((t, _)) => d.exdates.push(t),
+                                Err(()) => {}
                             }
                         }
                     }
