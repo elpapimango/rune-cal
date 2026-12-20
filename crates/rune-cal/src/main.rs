@@ -27,6 +27,28 @@ fn window_options() -> WindowOptions {
     base
 }
 
+/// The real calendars, unless `--fake` (or a screenshot) asks for the sample data. A screenshot
+/// never reads the owner's calendars, so one can be shared.
+fn initial_state() -> State {
+    let fake = std::env::args().any(|a| a == "--fake" || a == "--snap");
+    let Some(dir) = State::default_data_dir().filter(|_| !fake) else { return State::default() };
+    let now = jiff::Zoned::now();
+    #[cfg(windows)]
+    let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::WindowsCredentialStore);
+    #[cfg(not(windows))]
+    let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::InMemoryStore::default());
+    let mut s = State::real(now.date(), now.timestamp(), now.time_zone().clone(), dir, secrets);
+    s.settings_path = State::default_settings_path();
+    if let Some(p) = &s.settings_path {
+        s.app = rune_cal_core::settings::Settings::load(p);
+        s.apply_settings();
+        if let Some(m) = &s.manager {
+            m.set_default_poll(s.app.poll_default);
+        }
+    }
+    s
+}
+
 fn main() {
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--print-taskbar-icon") {
@@ -47,6 +69,18 @@ fn main() {
             ("menu", |s| s.view_menu_open = true),
             ("settings", |s| s.settings_open = true),
             ("more", |s| s.menu_open = true),
+            ("sources", |s| s.sources_open = true),
+            ("sources-list", |s| {
+                s.sources_open = true;
+                s.sources.source = vec![
+                    rune_cal_core::sources::StoredSource { id: "a".into(), name: "Work".into(), kind: "ical".into(), poll_minutes: None, enabled: true, visible: true, color: Some(0x2F7AE5) },
+                    rune_cal_core::sources::StoredSource { id: "b".into(), name: "Family".into(), kind: "ical".into(), poll_minutes: Some(30), enabled: true, visible: false, color: Some(0xD6428A) },
+                ];
+            }),
+            ("sources-add", |s| {
+                s.sources_open = true;
+                s.start_edit(None);
+            }),
             ("res15", |s| s.settings.resolution_min = 15),
             ("res10", |s| s.settings.resolution_min = 10),
             ("res60", |s| s.settings.resolution_min = 60),
@@ -56,7 +90,7 @@ fn main() {
                 s.picker_open = true;
             }),
         ],
-        ..AppSpec::new("rune-cal", (420.0, 720.0), State::default, view)
+        ..AppSpec::new("rune-cal", (420.0, 720.0), initial_state, view)
     };
     rune::set_app_id("dev.runecal.app");
     let app = App::new(spec)

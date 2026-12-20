@@ -1,7 +1,7 @@
 //! Search box, date title, Today button and the view menu.
 
 use rune::tok::{radius, space, type_};
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{Color, El, TextStyle, col, el, row, text};
 
 use crate::fmt;
 use crate::theme::Tokens;
@@ -43,6 +43,22 @@ pub fn header(s: &State, t: &Tokens) -> El {
         s.view_menu_open = !s.view_menu_open;
         s.picker_open = false;
     });
+    let status = s.status().map(|st| {
+        el().key("status-line")
+            .role("button")
+            .label("Refresh calendars")
+            .focusable(true)
+            .w_full()
+            .min_h(20.0)
+            .center_y()
+            .on_press(|s: &mut State| s.refresh_now())
+            .child(
+                text(st.text)
+                    .font(type_::LABEL)
+                    .color(if st.failed { Color::srgb(0xD13438) } else { t.muted })
+                    .a11y_hidden(),
+            )
+    });
     col()
         .w_full()
         .px(16.0)
@@ -57,6 +73,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
                 .child(date_title)
                 .child(row().center_y().gap(space::S2).child(today).child(view_btn)),
         )
+        .children(status)
 }
 
 fn button(key: &str, label: &str, t: &Tokens) -> El {

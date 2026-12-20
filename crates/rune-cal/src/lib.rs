@@ -3,6 +3,7 @@
 pub mod chrome;
 pub mod fmt;
 pub mod placement;
+pub mod sources_state;
 pub mod theme;
 pub mod tray;
 pub mod views;
@@ -11,12 +12,14 @@ pub mod window_state;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
-use rune::{Cx, El, Key, KeyEvent, Tx, WindowBackdrop, col, el};
+use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx, WindowBackdrop, col, el};
 use rune_cal_core::fake::FakeProvider;
 use rune_cal_core::layout::{RowSpec, anchored_scroll, day_minutes, zoom_in, zoom_out};
 use rune_cal_core::model::CalendarId;
 use rune_cal_core::provider::EventProvider;
 use rune_cal_core::settings::{Settings, ThemeChoice};
+use rune_cal_core::sources::SourcesFile;
+use rune_cal_core::sync::SourceManager;
 use rune_cal_core::weeks::{FirstDay, WeekNumbering, default_numbering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +82,18 @@ pub struct State {
     pub settings_open: bool,
     pub menu_open: bool,
     pub provider: Box<dyn EventProvider>,
+    /// The background fetcher; `None` over the fake provider.
+    pub manager: Option<SourceManager>,
+    pub sources: SourcesFile,
+    pub sources_path: Option<std::path::PathBuf>,
+    /// The calendars screen (opened from the settings), and its add/edit form.
+    pub sources_open: bool,
+    pub editor: Option<sources_state::Editor>,
+    pub edit_name: TextEdit,
+    /// The address is a secret: masked, and never written anywhere but the credential store.
+    pub edit_url: TextEdit,
+    /// What the status line showed last, so a change redraws.
+    pub status_fp: u64,
     /// Scroll the Day timeline to the current time (or the first event) on the next poll.
     pub scroll_pending: bool,
     /// Where the Day timeline is scrolled to, and how tall its viewport is (reported by Rune).
@@ -112,6 +127,14 @@ impl State {
             settings_open: false,
             menu_open: false,
             provider: Box::new(FakeProvider::new(today, tz.clone())),
+            manager: None,
+            sources: SourcesFile::default(),
+            sources_path: None,
+            sources_open: false,
+            editor: None,
+            edit_name: TextEdit::new(""),
+            edit_url: TextEdit::default().secure(),
+            status_fp: 0,
             tz,
             scroll_pending: true,
             scroll_y: 0.0,
@@ -147,6 +170,9 @@ impl State {
     /// Changes a setting, applies it to the views and writes the file.
     pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.app);
+        if let Some(m) = &self.manager {
+            m.set_default_poll(self.app.poll_default);
+        }
         self.apply_settings();
         self.save_settings();
     }
@@ -168,6 +194,14 @@ impl State {
     }
 
     pub fn escape(&mut self) -> bool {
+        if self.editor.is_some() {
+            self.cancel_edit();
+            return false;
+        }
+        if self.sources_open {
+            self.sources_open = false;
+            return false;
+        }
         if self.menu_open || self.settings_open || self.picker_open || self.view_menu_open {
             self.menu_open = false;
             self.settings_open = false;
@@ -252,6 +286,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let backdrop_active = cx.window_backdrop() != WindowBackdrop::None;
     let t = theme::tokens(dark, backdrop_active);
     let cs = chrome::ChromeState { tokens: t, insets: cx.chrome_insets(), pinned: s.pinned };
+    if s.sources_open {
+        return chrome::frame(views::sources::sources_view(s, &t), &cs);
+    }
     if s.settings_open {
         return chrome::frame(views::settings::settings_view(s, &t), &cs);
     }
@@ -288,6 +325,11 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
     let now = Timestamp::now();
     if now.as_second() - s.now.as_second() >= 30 && s.today == jiff::Zoned::now().date() {
         s.now = now;
+        changed = true;
+    }
+    let fp = s.status_fingerprint();
+    if fp != s.status_fp {
+        s.status_fp = fp;
         changed = true;
     }
     if s.scheme_applied != Some(s.app.theme) {

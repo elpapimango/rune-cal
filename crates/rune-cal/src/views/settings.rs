@@ -126,13 +126,28 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
             ]),
             switch_row(t, "set-weekends", "Show weekends", "Off shows the work week, Monday to Friday", a.show_weekends, |a| a.show_weekends = !a.show_weekends),
         ]))
-        .child(card(t, "Calendars", vec![segmented(t, "Check for changes every", vec![
+        .child(card(t, "Calendars", vec![
+            el().key("open-sources")
+                .role("button")
+                .label("Manage calendars")
+                .focusable(true)
+                .w_full()
+                .h(36.0)
+                .px(space::S2)
+                .center_y()
+                .radius(radius::SM)
+                .border(1.0, t.border)
+                .hover(t.hover)
+                .on_press(|s: &mut State| s.sources_open = true)
+                .child(text("Manage calendars  >").font(type_::BODY).color(t.text).a11y_hidden()),
+            segmented(t, "Check for changes every", vec![
             poll("set-poll-manual", "Never", 0, |a| a.poll_default = None),
             poll("set-poll-5", "5 min", 5, |a| a.poll_default = Some(Duration::from_secs(300))),
             poll("set-poll-15", "15 min", 15, |a| a.poll_default = Some(Duration::from_secs(900))),
             poll("set-poll-30", "30 min", 30, |a| a.poll_default = Some(Duration::from_secs(1800))),
             poll("set-poll-60", "1 hour", 60, |a| a.poll_default = Some(Duration::from_secs(3600))),
-        ])]))
+            ]),
+        ]))
         .child(card(t, "Window", vec![
             segmented(t, "When it loses focus", vec![
                 segment(t, "set-focus-stay", "Stay open", a.focus_loss == FocusLoss::Stay, |a| a.focus_loss = FocusLoss::Stay),
