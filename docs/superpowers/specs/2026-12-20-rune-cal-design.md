@@ -24,10 +24,17 @@ using Rune is part of the point.
 - Modern window: Windows 11 Mica/Acrylic backdrop, rounded corners, thin border,
   custom (frameless) title bar, in the style of the Claude Code window on Windows.
 - Opens instantly from a disk cache and works offline; refreshes in the background.
+- Many calendars at once: several sources, and several calendars inside one
+  source (a CalDAV account usually has more than one), each with its own name,
+  colour and visibility.
+- Toast reminders for events (see "Reminders").
+- Configurable: how often to poll, what happens when the window loses focus,
+  and how much of the day the timeline shows and at what resolution.
+- Links open with the Windows default handler (see "Links").
 
 ## Non-goals (v1)
 
-- Creating or editing events, invitations, RSVP, reminders and notifications.
+- Creating or editing events, invitations and RSVP.
 - Google or Microsoft OAuth sign-in flows. (Google is read through its secret
   iCal address; iCloud through CalDAV with an app-specific password.)
 - macOS, Linux, mobile and web builds. Windows 11 only. (Rune supports the
@@ -98,9 +105,9 @@ A narrow dark panel, default about 420 x 720, resizable.
   Bar styles in the reference: solid (busy), outlined (free), hatched
   (tentative), crossed (out of office). iCal carries TRANSP and STATUS, so
   rune-cal maps them the same way where the data allows.
-- Window behaviour (the builder's brief, from the owner's screenshots): a
-  normal resizable window with a pin-on-top toggle and a tray icon to show or
-  hide it. This was my proposal; the owner did not object when shown it.
+- Window behaviour: a normal resizable window with a pin-on-top toggle and a
+  tray icon to show or hide it. This was my proposal; the owner did not object.
+  See "Focus loss and closing" for the configurable parts.
 - A "Join" button on events with a meeting link (Teams, Zoom, Meet URL in the
   location or description), as in the reference.
 
@@ -117,6 +124,87 @@ Each source has a name, a colour, an on/off switch and a refresh interval.
 - Credentials, and any feed URL that is itself a secret (Google's secret
   address, Microsoft 365 publish links), go in the Windows Credential Manager,
   not in the config file.
+
+### Multiple calendars
+
+- Any number of sources. A source can expose several calendars (CalDAV lists
+  them; an iCal feed is one). Each calendar has a name, colour and a visible
+  on/off switch, and can override the source's refresh and reminder settings.
+- The calendars are merged in every view. A filter in the "..." menu or date
+  picker shows or hides each calendar. Colours come from the calendar, and the
+  owner can change them.
+
+### Polling
+
+- Setting: how often to check for changes, as a global default with an optional
+  override per source. Choices from every 1 minute up to every 24 hours, plus
+  "manual only"; the menu also has "Refresh now". Default: 15 minutes (my call).
+- Use conditional requests (ETag, Last-Modified, CalDAV sync tokens or ctag)
+  where the server supports them. Failed refreshes keep showing cached data and
+  show a small "last updated / failed" status, with backoff on errors.
+
+## Reminders
+
+- Windows toast notifications (Rune has a `rune-notify` crate; the builder
+  checks whether it fits).
+- Defaults (my call, matching the owner's example): a toast 5 minutes before an
+  event starts and another when it starts. All-day events do not notify by
+  default.
+- Where the calendar data has its own alarms (iCal VALARM), use them. Whether
+  the owner's Microsoft 365 feed carries any alarms was not checked; published
+  Exchange feeds often have none, so the defaults matter.
+- Overrides, from most to least specific: a setting per calendar, then the
+  global setting. Each level can be "use the calendar's own alarms" (the
+  default), "use my rules instead" (a list of offsets such as 5 min before and
+  at start) or "off". No per-event override in v1.
+- A toast shows the title, time and location and has a Join button when the
+  event has a meeting link; clicking it brings the panel forward on that event.
+- Each reminder fires once. The app remembers what it has fired, so a restart
+  or a refresh does not repeat it, and an event that moves gets a fresh reminder.
+- Toasts need the app to be running. So closing the window hides it to the tray
+  (see below) and there is a "Start with Windows" setting. "Quit" in the tray
+  menu really exits.
+- Windows toasts from an unpackaged desktop app need an app identity (an
+  AppUserModelID registered through a Start-menu shortcut); the builder handles it.
+
+## Links
+
+- A link in an event (the meeting link, a URL in the location or description,
+  the Join button) opens with the standard Windows association (ShellExecute),
+  so what happens is what the owner has set up in Windows.
+- Event text comes from other people, so only a short list of schemes opens:
+  `https`, `http`, `msteams`, `zoommtg`, `mailto`, `tel`. Anything else (`file:`
+  and so on) is shown as text and never launched. A link is shown in full or in
+  a tooltip before opening, so the owner can see where it goes.
+- Teams and Zoom: a Teams meeting address is an `https` link and a browser would
+  take it. My call: rewrite it to the app's own scheme (`msteams:` / `zoommtg:`)
+  so the app opens, under a setting "Open Teams and Zoom links in their app"
+  (default on). The builder must check on a real Windows machine that this works
+  with new Teams.
+
+## Focus loss and closing
+
+- Setting: when the window loses focus, "Stay open" or "Hide to tray". My call:
+  default "Stay open". The pin toggle always wins; a pinned window never hides.
+- Setting: what the close button (X) does, "Hide to tray" (default, needed for
+  reminders) or "Quit".
+- Escape hides the window. The tray icon click and an optional global hotkey
+  show it.
+
+## Day timeline: zoom and visible range
+
+- Resolution = minutes per grid row, chosen from 5, 10, 15, 20, 30, 60. Smaller
+  means more zoomed in. Each row has a fixed minimum height, so a smaller number
+  gives a taller hour. My proposal: default 30.
+- Zoom in and out with Ctrl + mouse wheel, Ctrl + plus/minus, and buttons in the
+  view menu; each step moves to the next resolution. Pinch where the device
+  supports it. Zooming keeps the time under the pointer in place.
+- Visible range: the day starts and ends at hours the owner sets (for example
+  08:00 to 18:00), or "all 24 hours". Events outside the range stay reachable by
+  scrolling, and a thin marker shows that earlier or later events exist.
+- The timeline opens scrolled to the current time (or the first event on another
+  day). Both settings are remembered.
+- The Week view uses the same zoom and range.
 
 ## Approaches considered
 
@@ -157,8 +245,10 @@ so that is built first with fake events, inside the two-crate structure.
    and by looking at the real window.
 2. Core: model, iCal parsing, recurrence, cache, with tests (including DST and
    recurrence-exception cases).
-3. Wire them together; add CalDAV, RSS, then Week and Month views, week numbers
-   and settings.
+3. Wire them together; add polling, CalDAV, RSS, then Week and Month views, week
+   numbers, reminders and settings. The zoom, visible range and focus-loss
+   behaviour belong in the spike (step 1) because they shape the Day view and
+   the window.
 
 ### Week numbers and first day of week
 
@@ -182,13 +272,21 @@ stay readable in both.
 - RSS items become all-day entries.
 - Default week numbering follows the first-day setting as above.
 - Credentials in Windows Credential Manager.
+- Default poll 15 minutes; default reminders 5 minutes before and at the start;
+  no reminders for all-day events.
+- Default focus-loss behaviour is "Stay open"; the close button hides to tray.
+- Default timeline resolution 30 minutes.
+- Only the schemes listed under "Links" are opened; Teams and Zoom links are
+  rewritten to their app schemes by default.
 
 ## Left to the builder
 
 - Which crates to use for iCal parsing, recurrence rules, time zones and HTTP
   (candidates: `icalendar` or `ical`, `rrule`, `jiff` or `chrono-tz`; and Rune's
   own `rune-http` if it is usable outside Rune).
-- Exact refresh intervals, cache format and on-disk locations.
+- The exact list of poll intervals, cache format and on-disk locations.
+- Which toast mechanism to use, and the Windows app identity it needs.
+- Whether the Teams and Zoom scheme rewrite works with the owner's installed apps.
 - Whether search ships in v1 or comes right after.
 - The settings screen layout, and the tray and hotkey details.
 - How Rune is pinned and which toolchain is used.
