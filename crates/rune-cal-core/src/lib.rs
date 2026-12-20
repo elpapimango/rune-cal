@@ -3,6 +3,7 @@
 pub mod model;
 pub mod provider;
 pub mod settings;
+pub mod tz;
 
 #[cfg(feature = "fake")]
 pub mod fake;
