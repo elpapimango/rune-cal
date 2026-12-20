@@ -98,6 +98,9 @@ pub struct State {
     pub edit_name: TextEdit,
     /// The address is a secret: masked, and never written anywhere but the credential store.
     pub edit_url: TextEdit,
+    /// CalDAV form: the account's user name and password (an app-specific password for iCloud).
+    pub edit_user: TextEdit,
+    pub edit_password: TextEdit,
     /// What the status line showed last, so a change redraws.
     pub status_fp: u64,
     /// The search box; a non-blank search replaces the day with its results.
@@ -149,6 +152,8 @@ impl State {
             editor: None,
             edit_name: TextEdit::new(""),
             edit_url: TextEdit::default().secure(),
+            edit_user: TextEdit::new(""),
+            edit_password: TextEdit::default().secure(),
             status_fp: 0,
             search: TextEdit::new(""),
             reminders_on: false,

@@ -108,3 +108,43 @@ fn an_address_that_is_not_https_is_refused_without_echoing_it() {
     assert!(err.contains("https") && !err.contains("secret.example"), "{err}");
     assert!(s.sources.source.is_empty());
 }
+
+#[test]
+fn saving_a_caldav_account_stores_url_user_and_password_only_in_the_secret_store() {
+    use rune_cal_core::caldav::CalDavAccount;
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(InMemoryStore::default());
+    let today = date(2026, 12, 21);
+    let now = today.at(10, 7, 0, 0).to_zoned(tz()).unwrap().timestamp();
+    let mut s = State::real(today, now, tz(), dir.path().to_path_buf(), Box::new(store.clone()));
+    s.start_edit(None);
+    s.editor.as_mut().unwrap().caldav = true;
+    s.edit_name = rune::TextEdit::new("iCloud");
+    s.edit_url = rune::TextEdit::new("https://caldav.example.invalid").secure();
+    s.edit_user = rune::TextEdit::new("me@example.invalid");
+    s.edit_password = rune::TextEdit::default().secure();
+    s.edit_password.text = "app-specific-pw".into();
+    assert_eq!(s.save_edit(), Ok(()));
+
+    let on_disk = std::fs::read_to_string(dir.path().join("sources.toml")).unwrap();
+    assert!(on_disk.contains("caldav") && !on_disk.contains("example.invalid") && !on_disk.contains("app-specific-pw"), "{on_disk}");
+    let key = s.sources.source[0].to_config().secret_key;
+    let acct = CalDavAccount::parse(&store.get(&key).unwrap()).unwrap();
+    assert_eq!((acct.url.as_str(), acct.user.as_str(), acct.password.as_str()), ("https://caldav.example.invalid", "me@example.invalid", "app-specific-pw"));
+    assert!(s.edit_password.text.is_empty() && s.edit_user.text.is_empty(), "the form is cleared");
+}
+
+#[test]
+fn a_caldav_form_without_a_password_is_refused_and_never_echoes_the_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let today = date(2026, 12, 21);
+    let now = today.at(10, 7, 0, 0).to_zoned(tz()).unwrap().timestamp();
+    let mut s = State::real(today, now, tz(), dir.path().to_path_buf(), Box::new(InMemoryStore::default()));
+    s.start_edit(None);
+    s.editor.as_mut().unwrap().caldav = true;
+    s.edit_url = rune::TextEdit::new("https://caldav.example.invalid").secure();
+    s.edit_user = rune::TextEdit::new("me@example.invalid");
+    let err = s.save_edit().unwrap_err();
+    assert!(err.to_lowercase().contains("password") && !err.contains("example.invalid"), "{err}");
+    assert!(s.sources.source.is_empty());
+}

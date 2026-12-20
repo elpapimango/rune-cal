@@ -125,7 +125,7 @@ fn resolve_redirect(base: &str, location: &str) -> Result<String, FetchError> {
 }
 
 /// Fixed wording per kind of failure. `ureq`'s own messages quote the address.
-fn describe(e: &ureq::Error) -> &'static str {
+pub(crate) fn describe(e: &ureq::Error) -> &'static str {
     use ureq::Error::*;
     match e {
         Timeout(_) => "The server took too long to answer",

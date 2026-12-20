@@ -61,6 +61,8 @@ pub struct Editor {
     pub poll: PollChoice,
     pub color: u32,
     pub error: Option<String>,
+    /// A CalDAV account (address, user, password) instead of a calendar link.
+    pub caldav: bool,
 }
 
 /// What the status line says.
@@ -129,12 +131,14 @@ impl State {
     pub fn start_edit(&mut self, id: Option<&str>) {
         self.edit_name = TextEdit::new("");
         self.edit_url = TextEdit::default().secure();
+        self.edit_user = TextEdit::new("");
+        self.edit_password = TextEdit::default().secure();
         self.editor = Some(match id.and_then(|id| self.sources.source.iter().find(|s| s.id == id)) {
             Some(src) => {
                 self.edit_name = TextEdit::new(src.name.clone());
-                Editor { id: Some(src.id.clone()), poll: PollChoice::from_minutes(src.poll_minutes), color: src.color.unwrap_or_else(|| palette_color(0)), error: None }
+                Editor { id: Some(src.id.clone()), poll: PollChoice::from_minutes(src.poll_minutes), color: src.color.unwrap_or_else(|| palette_color(0)), error: None, caldav: src.kind == "caldav" }
             }
-            None => Editor { id: None, poll: PollChoice::Default, color: palette_color(self.sources.source.len()), error: None },
+            None => Editor { id: None, poll: PollChoice::Default, color: palette_color(self.sources.source.len()), error: None, caldav: false },
         });
     }
 
@@ -142,6 +146,8 @@ impl State {
         self.editor = None;
         self.edit_name = TextEdit::new("");
         self.edit_url = TextEdit::default().secure();
+        self.edit_user = TextEdit::new("");
+        self.edit_password = TextEdit::default().secure();
     }
 
     /// Saves the form. On a mistake the form stays open with the message (which never repeats the address).
@@ -155,19 +161,44 @@ impl State {
             }
             Err(msg.to_string())
         };
-        if ed.id.is_none() && url.is_empty() {
-            return fail(self, "Paste the calendar's address (an https:// or webcal:// link)");
-        }
-        if !url.is_empty() {
-            if let Err(e) = normalize_url(&url) {
-                let msg = e.to_string();
-                return fail(self, &msg);
+        let user = self.edit_user.text.trim().to_string();
+        let password = self.edit_password.text.clone();
+        let mut secret = url.clone();
+        if ed.caldav {
+            let any = !url.is_empty() || !user.is_empty() || !password.is_empty();
+            if ed.id.is_none() || any {
+                if url.is_empty() {
+                    return fail(self, "Enter the server address");
+                }
+                if user.is_empty() {
+                    return fail(self, "Enter the user name");
+                }
+                if password.is_empty() {
+                    return fail(self, "Enter the password (for iCloud, an app-specific password)");
+                }
+                if let Err(e) = normalize_url(&url) {
+                    let msg = e.to_string();
+                    return fail(self, &msg);
+                }
+                secret = rune_cal_core::caldav::CalDavAccount { url: url.clone(), user, password }.to_secret();
+            } else {
+                secret.clear();
+            }
+        } else {
+            if ed.id.is_none() && url.is_empty() {
+                return fail(self, "Paste the calendar's address (an https:// or webcal:// link)");
+            }
+            if !url.is_empty() {
+                if let Err(e) = normalize_url(&url) {
+                    let msg = e.to_string();
+                    return fail(self, &msg);
+                }
             }
         }
         let id = ed.id.clone().unwrap_or_else(|| format!("s{}", Timestamp::now().as_millisecond()));
         let visible = self.sources.source.iter().find(|s| s.id == id).is_none_or(|s| s.visible);
-        let stored = StoredSource { id: id.clone(), name, kind: "ical".into(), poll_minutes: ed.poll.minutes(), enabled: true, visible, color: Some(ed.color) };
-        let address = (!url.is_empty()).then_some(url.as_str());
+        let stored = StoredSource { id: id.clone(), name, kind: if ed.caldav { "caldav" } else { "ical" }.into(), poll_minutes: ed.poll.minutes(), enabled: true, visible, color: Some(ed.color) };
+        let address = (!secret.is_empty()).then_some(secret.as_str());
         if let Some(m) = &self.manager {
             if ed.id.is_some() {
                 m.update_source(stored.to_config(), address);

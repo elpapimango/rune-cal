@@ -139,12 +139,46 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
     let style = TextStyle::new(14.0, 400.0);
     let mut c = col().key("edit-form").w_full().px(space::S3).pt(space::S2).pb(24.0).gap(space::S3);
     c = c.child(text(if adding { "Add a calendar" } else { "Edit calendar" }).font(type_::TITLE).color(t.text));
+    if adding {
+        let kinds = [("edit-kind-link", "Calendar link", false), ("edit-kind-caldav", "CalDAV account", true)].into_iter().map(|(key, label, caldav)| {
+            let on = ed.caldav == caldav;
+            el().key(key)
+                .role("button")
+                .label(label)
+                .checked(on)
+                .focusable(true)
+                .grow(1.0)
+                .min_w(0.0)
+                .h(30.0)
+                .center()
+                .radius(radius::SM)
+                .fill(if on { t.accent } else { Color::TRANSPARENT })
+                .hover(if on { t.accent } else { t.hover })
+                .on_press(move |s: &mut State| {
+                    if let Some(e) = &mut s.editor {
+                        e.caldav = caldav;
+                        e.error = None;
+                    }
+                })
+                .child(text(label).font(type_::LABEL).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
+        });
+        c = c.child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).border(1.0, t.border).children(kinds));
+    }
     c = c.child(field(t, "Name (optional)", text_input(&s.edit_name, style).key("edit-name").single_line().on_edit(|s: &mut State| &mut s.edit_name)));
     c = c.child(field(
         t,
-        if adding { "Address (https:// or webcal://)" } else { "Address (saved; type a new one to replace it)" },
+        match (ed.caldav, adding) {
+            (false, true) => "Address (https:// or webcal://)",
+            (false, false) => "Address (saved; type a new one to replace it)",
+            (true, true) => "Server address (https://...)",
+            (true, false) => "Server address (saved; fill all three to replace)",
+        },
         text_input(&s.edit_url, style).key("edit-url").single_line().on_edit(|s: &mut State| &mut s.edit_url),
     ));
+    if ed.caldav {
+        c = c.child(field(t, "User name", text_input(&s.edit_user, style).key("edit-user").single_line().on_edit(|s: &mut State| &mut s.edit_user)));
+        c = c.child(field(t, "Password (app-specific for iCloud)", text_input(&s.edit_password, style).key("edit-password").single_line().on_edit(|s: &mut State| &mut s.edit_password)));
+    }
     let polls = PollChoice::ALL.iter().map(|&p| {
         let on = ed.poll == p;
         el().key(format!("edit-poll-{}", p.label().replace(' ', "-")))

@@ -1,6 +1,7 @@
 //! rune-cal-core: calendar data, sources, recurrence, reminders. No UI dependency.
 
 pub mod cache;
+pub mod caldav;
 pub mod fetch;
 pub mod model;
 pub mod provider;
