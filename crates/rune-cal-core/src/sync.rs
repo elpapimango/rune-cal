@@ -203,7 +203,18 @@ impl SourceManager {
         if let Ok(mut i) = self.shared.inner.lock() {
             let due = effective_interval(cfg.poll, i.default_poll).map(|_| Instant::now());
             i.sources.retain(|s| s.cfg.id != cfg.id);
-            i.sources.push(SourceState { cfg, subs: Vec::new(), raw: Vec::new(), feed_name: None, status: SourceStatus::default(), meta: Meta::default(), visible: true, color: None, next_due: due, forced: true });
+            i.sources.push(SourceState {
+                cfg,
+                subs: Vec::new(),
+                raw: Vec::new(),
+                feed_name: None,
+                status: SourceStatus::default(),
+                meta: Meta::default(),
+                visible: true,
+                color: None,
+                next_due: due,
+                forced: true,
+            });
         }
         self.shared.wake.notify_all();
     }
@@ -240,28 +251,28 @@ impl SourceManager {
     }
 
     pub fn set_color(&self, id: &SourceId, color: u32) {
-        if let Ok(mut i) = self.shared.inner.lock() {
-            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
-                s.color = Some(color);
-            }
+        if let Ok(mut i) = self.shared.inner.lock()
+            && let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id)
+        {
+            s.color = Some(color);
         }
     }
 
     pub fn set_name(&self, id: &SourceId, name: &str) {
-        if let Ok(mut i) = self.shared.inner.lock() {
-            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
-                s.cfg.name = name.to_string();
-            }
+        if let Ok(mut i) = self.shared.inner.lock()
+            && let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id)
+        {
+            s.cfg.name = name.to_string();
         }
     }
 
     /// Shows or hides a calendar. A hidden one stays listed (so it can be switched back on) but
     /// contributes no events.
     pub fn set_visible(&self, id: &SourceId, visible: bool) {
-        if let Ok(mut i) = self.shared.inner.lock() {
-            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
-                s.visible = visible;
-            }
+        if let Ok(mut i) = self.shared.inner.lock()
+            && let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id)
+        {
+            s.visible = visible;
         }
     }
 
@@ -337,12 +348,7 @@ fn run(shared: Arc<Shared>) {
                     return;
                 }
                 let now = Instant::now();
-                let due: Vec<SourceId> = i
-                    .sources
-                    .iter()
-                    .filter(|s| s.cfg.enabled && (s.forced || s.next_due.is_some_and(|d| d <= now)))
-                    .map(|s| s.cfg.id.clone())
-                    .collect();
+                let due: Vec<SourceId> = i.sources.iter().filter(|s| s.cfg.enabled && (s.forced || s.next_due.is_some_and(|d| d <= now))).map(|s| s.cfg.id.clone()).collect();
                 if !due.is_empty() {
                     for s in i.sources.iter_mut().filter(|s| due.contains(&s.cfg.id)) {
                         s.forced = false;
@@ -431,7 +437,10 @@ enum Outcome {
     Unchanged,
     /// Every calendar the account has now, with its events when they changed.
     CalDav(Vec<(RemoteCalendar, Option<Vec<u8>>)>),
-    New { body: Vec<u8>, etag: Option<String> },
+    New {
+        body: Vec<u8>,
+        etag: Option<String>,
+    },
 }
 
 fn fetch_one(cfg: &SourceConfig, etag: Option<&str>, tags: &std::collections::HashMap<String, String>, secrets: &dyn SecretStore) -> Result<Outcome, FetchError> {

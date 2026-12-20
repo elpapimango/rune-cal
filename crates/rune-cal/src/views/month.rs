@@ -97,18 +97,18 @@ pub fn month_view(s: &State, t: &Tokens) -> El {
 fn cell(s: &State, t: &Tokens, d: Date, month: i8, events: &[Event]) -> El {
     let in_month = d.month() == month;
     let selected = d == s.selected;
-    let number = el()
-        .size(22.0, 22.0)
-        .radius(11.0)
-        .center()
-        .fill(if selected { t.accent } else { Color::TRANSPARENT })
-        .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
-        .child(
-            text(d.day().to_string())
-                .font(TextStyle::new(12.0, 600.0))
-                .color(if selected { Color::BLACK } else if in_month { t.text } else { t.muted })
-                .a11y_hidden(),
-        );
+    let number = el().size(22.0, 22.0).radius(11.0).center().fill(if selected { t.accent } else { Color::TRANSPARENT }).border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent).child(
+        text(d.day().to_string())
+            .font(TextStyle::new(12.0, 600.0))
+            .color(if selected {
+                Color::BLACK
+            } else if in_month {
+                t.text
+            } else {
+                t.muted
+            })
+            .a11y_hidden(),
+    );
     let mut c = col().key(format!("mo-{d}")).role("button").label(d.to_string()).focusable(true).grow(1.0).min_w(0.0).h_full().padding(2.0).gap(1.0).hover(t.hover).on_press(move |s: &mut State| {
         s.selected = d;
         s.view = ViewKind::Day;

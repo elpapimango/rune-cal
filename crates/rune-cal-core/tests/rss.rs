@@ -46,11 +46,17 @@ fn items_without_dates_are_skipped_and_counted() {
 }
 
 #[test]
-fn item_link_becomes_event_link() {
+fn item_link_becomes_event_link_only_when_it_is_a_trusted_meeting_link() {
     let p = parse_feed(RSS.as_bytes());
-    assert_eq!(p.events[0].meeting_link.as_deref(), Some("https://example.invalid/r2"));
+    assert_eq!(p.events[0].meeting_link, None, "an article link is not a meeting: no Join button");
+    assert!(p.events[0].description.as_deref().unwrap().contains("https://example.invalid/r2"), "but the link is still there to read");
+    let teams = r#"<rss><channel><item><title>Call</title><link>https://teams.microsoft.com/l/meetup-join/abc</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item><item><title>Odd</title><link>javascript:alert(1)</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>"#;
+    let p = parse_feed(teams.as_bytes());
+    assert_eq!(p.events[0].meeting_link.as_deref(), Some("https://teams.microsoft.com/l/meetup-join/abc"));
+    assert_eq!(p.events[1].meeting_link, None);
+    assert!(!p.events[1].description.clone().unwrap_or_default().contains("javascript"), "a non-web link is dropped entirely");
     let a = parse_feed(ATOM.as_bytes());
-    assert_eq!(a.events[0].meeting_link.as_deref(), Some("https://example.invalid/a1"), "Atom's alternate link");
+    assert_eq!(a.events[0].meeting_link, None, "Atom's alternate link likewise");
 }
 
 #[test]

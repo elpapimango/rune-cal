@@ -85,10 +85,10 @@ impl State {
         let to = now + SignedDuration::from_hours(24);
         let events = self.provider.events_in(from, to);
         let due = due_reminders(&events, &|_| None, &rules, &mut self.fired, now, lookback);
-        if !due.is_empty() {
-            if let Some(p) = &self.fired_path {
-                let _ = self.fired.save(p);
-            }
+        if !due.is_empty()
+            && let Some(p) = &self.fired_path
+        {
+            let _ = self.fired.save(p);
         }
         due
     }
@@ -123,10 +123,10 @@ impl State {
     }
 
     pub fn save_sources(&self) {
-        if let Some(path) = &self.sources_path {
-            if let Err(e) = self.sources.save(path) {
-                eprintln!("rune-cal: could not save the calendar list: {e}");
-            }
+        if let Some(path) = &self.sources_path
+            && let Err(e) = self.sources.save(path)
+        {
+            eprintln!("rune-cal: could not save the calendar list: {e}");
         }
     }
 
@@ -138,7 +138,14 @@ impl State {
         self.editor = Some(match id.and_then(|id| self.sources.source.iter().find(|s| s.id == id)) {
             Some(src) => {
                 self.edit_name = TextEdit::new(src.name.clone());
-                Editor { id: Some(src.id.clone()), poll: PollChoice::from_minutes(src.poll_minutes), color: src.color.unwrap_or_else(|| palette_color(0)), error: None, caldav: src.kind == "caldav", rss: src.kind == "rss" }
+                Editor {
+                    id: Some(src.id.clone()),
+                    poll: PollChoice::from_minutes(src.poll_minutes),
+                    color: src.color.unwrap_or_else(|| palette_color(0)),
+                    error: None,
+                    caldav: src.kind == "caldav",
+                    rss: src.kind == "rss",
+                }
             }
             None => Editor { id: None, poll: PollChoice::Default, color: palette_color(self.sources.source.len()), error: None, caldav: false, rss: false },
         });
@@ -190,16 +197,31 @@ impl State {
             if ed.id.is_none() && url.is_empty() {
                 return fail(self, "Paste the calendar's address (an https:// or webcal:// link)");
             }
-            if !url.is_empty() {
-                if let Err(e) = normalize_url(&url) {
-                    let msg = e.to_string();
-                    return fail(self, &msg);
-                }
+            if !url.is_empty()
+                && let Err(e) = normalize_url(&url)
+            {
+                let msg = e.to_string();
+                return fail(self, &msg);
             }
         }
         let id = ed.id.clone().unwrap_or_else(|| format!("s{}", Timestamp::now().as_millisecond()));
         let visible = self.sources.source.iter().find(|s| s.id == id).is_none_or(|s| s.visible);
-        let stored = StoredSource { id: id.clone(), name, kind: if ed.caldav { "caldav" } else if ed.rss { "rss" } else { "ical" }.into(), poll_minutes: ed.poll.minutes(), enabled: true, visible, color: Some(ed.color) };
+        let stored = StoredSource {
+            id: id.clone(),
+            name,
+            kind: if ed.caldav {
+                "caldav"
+            } else if ed.rss {
+                "rss"
+            } else {
+                "ical"
+            }
+            .into(),
+            poll_minutes: ed.poll.minutes(),
+            enabled: true,
+            visible,
+            color: Some(ed.color),
+        };
         let address = (!secret.is_empty()).then_some(secret.as_str());
         if let Some(m) = &self.manager {
             if ed.id.is_some() {

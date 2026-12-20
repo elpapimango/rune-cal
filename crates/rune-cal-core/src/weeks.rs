@@ -53,9 +53,7 @@ pub fn week_number(d: Date, numbering: WeekNumbering, first: FirstDay) -> u8 {
 /// Six rows of seven days covering the month that contains `month_first`.
 pub fn month_grid(month_first: Date, first: FirstDay) -> Vec<[Date; 7]> {
     let start = week_start(month_first.first_of_month(), first);
-    (0..6)
-        .map(|r| std::array::from_fn(|c| start.checked_add((r * 7 + c as i64).days()).unwrap()))
-        .collect()
+    (0..6).map(|r| std::array::from_fn(|c| start.checked_add((r * 7 + c as i64).days()).unwrap())).collect()
 }
 
 pub fn is_weekend(d: Date) -> bool {

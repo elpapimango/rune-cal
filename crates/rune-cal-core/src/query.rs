@@ -13,9 +13,5 @@ pub fn search(p: &dyn EventProvider, text: &str, from: Timestamp, to: Timestamp,
         return Vec::new();
     }
     let has = |s: &Option<String>| s.as_deref().is_some_and(|s| s.to_lowercase().contains(&needle));
-    p.events_in(from, to)
-        .into_iter()
-        .filter(|e| e.title.to_lowercase().contains(&needle) || has(&e.location) || has(&e.organizer) || has(&e.description))
-        .take(limit)
-        .collect()
+    p.events_in(from, to).into_iter().filter(|e| e.title.to_lowercase().contains(&needle) || has(&e.location) || has(&e.organizer) || has(&e.description)).take(limit).collect()
 }

@@ -282,10 +282,7 @@ fn finish(d: Draft) -> Option<RawEvent> {
             _ => None,
         })
         .collect();
-    let meeting_link = d
-        .skype_url
-        .filter(|u| is_trusted_meeting_url(u))
-        .or_else(|| find_meeting_link(&[d.url.as_deref(), d.description.as_deref(), d.location.as_deref()]));
+    let meeting_link = d.skype_url.filter(|u| is_trusted_meeting_url(u)).or_else(|| find_meeting_link(&[d.url.as_deref(), d.description.as_deref(), d.location.as_deref()]));
     Some(RawEvent {
         uid: d.uid,
         recurrence_id: d.recurrence_id,
@@ -390,12 +387,7 @@ pub fn parse_ics(bytes: &[u8]) -> ParsedCalendar {
                     "DESCRIPTION" => d.description = Some(unescape(&line.value)),
                     "URL" => d.url = Some(line.value.trim().to_string()),
                     "X-MICROSOFT-SKYPETEAMSMEETINGURL" => d.skype_url = Some(line.value.trim().to_string()),
-                    "ORGANIZER" => {
-                        d.organizer = line
-                            .param("CN")
-                            .map(str::to_string)
-                            .or_else(|| Some(line.value.trim().trim_start_matches("mailto:").trim_start_matches("MAILTO:").to_string()))
-                    }
+                    "ORGANIZER" => d.organizer = line.param("CN").map(str::to_string).or_else(|| Some(line.value.trim().trim_start_matches("mailto:").trim_start_matches("MAILTO:").to_string())),
                     "DTSTART" => d.start = Some(parse_time(&line, &vtimezones)),
                     "DTEND" => d.end = Some(parse_time(&line, &vtimezones)),
                     "DURATION" => d.duration = parse_duration(&line.value),
@@ -403,9 +395,8 @@ pub fn parse_ics(bytes: &[u8]) -> ParsedCalendar {
                     "EXDATE" => {
                         for part in line.value.split(',') {
                             let one = Line { name: line.name.clone(), params: line.params.clone(), value: part.to_string() };
-                            match parse_time(&one, &vtimezones) {
-                                Ok((t, _)) => d.exdates.push(t),
-                                Err(()) => {}
+                            if let Ok((t, _)) = parse_time(&one, &vtimezones) {
+                                d.exdates.push(t)
                             }
                         }
                     }

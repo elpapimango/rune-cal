@@ -47,9 +47,7 @@ impl FakeProvider {
             recurring: false,
             alarms: Vec::new(),
         };
-        let timed = |s: (i8, i8), e: (i8, i8)| {
-            (EventTime::Timed(self.at(d, s.0, s.1)), EventTime::Timed(self.at(d, e.0, e.1)))
-        };
+        let timed = |s: (i8, i8), e: (i8, i8)| (EventTime::Timed(self.at(d, s.0, s.1)), EventTime::Timed(self.at(d, e.0, e.1)));
         let mut v = Vec::new();
         let (s, e) = timed((10, 0), (10, 25));
         let mut sync = mk("sync", "work", "Daily team sync", s, e, Busy::Busy);
@@ -79,14 +77,7 @@ impl FakeProvider {
         v.push(mk("sam", "work", "1:1 Sam", s, e, Busy::Busy));
         let (s, e) = timed((15, 30), (15, 30));
         v.push(mk("report", "personal", "Submit report", s, e, Busy::Free));
-        v.push(mk(
-            "release",
-            "work",
-            "Release window",
-            EventTime::Timed(self.at(d, 23, 30)),
-            EventTime::Timed(self.at(next, 0, 30)),
-            Busy::Busy,
-        ));
+        v.push(mk("release", "work", "Release window", EventTime::Timed(self.at(d, 23, 30)), EventTime::Timed(self.at(next, 0, 30)), Busy::Busy));
         v
     }
 
@@ -100,18 +91,8 @@ impl FakeProvider {
 
 impl EventProvider for FakeProvider {
     fn calendars(&self) -> Vec<CalendarInfo> {
-        let mk = |id: &str, name: &str, color: u32| CalendarInfo {
-            id: CalendarId(id.into()),
-            source: SourceId("fake".into()),
-            name: name.into(),
-            color,
-            visible: true,
-        };
-        vec![
-            mk("work", "Work", 0x1B6FC8),
-            mk("personal", "Personal", 0xC8479A),
-            mk("family", "Family", 0xD39B00),
-        ]
+        let mk = |id: &str, name: &str, color: u32| CalendarInfo { id: CalendarId(id.into()), source: SourceId("fake".into()), name: name.into(), color, visible: true };
+        vec![mk("work", "Work", 0x1B6FC8), mk("personal", "Personal", 0xC8479A), mk("family", "Family", 0xD39B00)]
     }
 
     fn events_in(&self, from: Timestamp, to: Timestamp) -> Vec<Event> {

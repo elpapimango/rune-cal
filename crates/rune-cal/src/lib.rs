@@ -59,15 +59,7 @@ pub struct ViewSettings {
 
 impl Default for ViewSettings {
     fn default() -> Self {
-        Self {
-            show_weekends: false,
-            first_day: FirstDay::Sunday,
-            numbering: default_numbering(FirstDay::Sunday),
-            resolution_min: 30,
-            day_start_hour: 7,
-            day_end_hour: 19,
-            all_day_hours: false,
-        }
+        Self { show_weekends: false, first_day: FirstDay::Sunday, numbering: default_numbering(FirstDay::Sunday), resolution_min: 30, day_start_hour: 7, day_end_hour: 19, all_day_hours: false }
     }
 }
 
@@ -197,12 +189,11 @@ impl State {
     pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
         let before = self.app.start_with_windows;
         f(&mut self.app);
-        if self.app.start_with_windows != before {
-            if let Some((key, exe)) = &self.autostart {
-                if let Err(e) = autostart::apply(key.as_ref(), self.app.start_with_windows, exe) {
-                    eprintln!("rune-cal: could not change start with Windows: {e}");
-                }
-            }
+        if self.app.start_with_windows != before
+            && let Some((key, exe)) = &self.autostart
+            && let Err(e) = autostart::apply(key.as_ref(), self.app.start_with_windows, exe)
+        {
+            eprintln!("rune-cal: could not change start with Windows: {e}");
         }
         if let Some(m) = &self.manager {
             m.set_default_poll(self.app.poll_default);
@@ -212,10 +203,10 @@ impl State {
     }
 
     pub fn save_settings(&self) {
-        if let Some(path) = &self.settings_path {
-            if let Err(e) = self.app.save(path) {
-                eprintln!("rune-cal: could not save settings: {e}");
-            }
+        if let Some(path) = &self.settings_path
+            && let Err(e) = self.app.save(path)
+        {
+            eprintln!("rune-cal: could not save settings: {e}");
         }
     }
 
@@ -391,11 +382,11 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
         });
         changed = true;
     }
-    if let (Some(at), Some(g), Some(path)) = (s.geometry_changed_at, s.geometry, &s.settings_path) {
-        if now.as_second() - at.as_second() >= 1 {
-            window_state::save_geometry(path, g);
-            s.geometry_changed_at = None;
-        }
+    if let (Some(at), Some(g), Some(path)) = (s.geometry_changed_at, s.geometry, &s.settings_path)
+        && now.as_second() - at.as_second() >= 1
+    {
+        window_state::save_geometry(path, g);
+        s.geometry_changed_at = None;
     }
     if let Some(y) = s.scroll_to_y.take() {
         tx.scroll_to("day-scroll", 0.0, y);

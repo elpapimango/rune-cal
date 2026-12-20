@@ -110,3 +110,14 @@ fn reminder_settings_change_the_saved_mode_and_times() {
     assert_eq!((a.reminder_mode, a.reminder_rules.before_min.clone(), a.reminder_rules.at_start), (ReminderMode::Mine, vec![15], false));
     assert_eq!(rune_cal_core::settings::Settings::load(&path).reminder_mode, ReminderMode::Mine, "saved");
 }
+
+#[test]
+fn the_teams_zoom_switch_changes_the_setting() {
+    let mut s = state(None);
+    s.settings_open = true;
+    let mut rt = Runtime::new(s, view, (420.0, 1800.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.app.open_teams_zoom_in_app);
+    press(&mut rt, "set-teams-zoom");
+    assert!(!rt.state.app.open_teams_zoom_in_app);
+}

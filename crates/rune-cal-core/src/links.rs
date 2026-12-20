@@ -27,10 +27,11 @@ pub fn classify_link(url: &str, teams_zoom_in_app: bool) -> LinkAction {
                 return LinkAction::Refuse;
             }
             let normal = format!("{scheme}://{after}");
-            if teams_zoom_in_app && scheme == "https" {
-                if let Some(app) = rewrite(&normal) {
-                    return LinkAction::Open(app);
-                }
+            if teams_zoom_in_app
+                && scheme == "https"
+                && let Some(app) = rewrite(&normal)
+            {
+                return LinkAction::Open(app);
             }
             LinkAction::Open(normal)
         }
@@ -60,9 +61,7 @@ fn rewrite(url: &str) -> Option<String> {
         let pwd = after[id_end..].strip_prefix('?').and_then(|q| q.split(['&', '#']).find_map(|kv| kv.strip_prefix("pwd=")));
         return match pwd {
             None => Some(format!("zoommtg://zoom.us/join?confno={id}")),
-            Some(p) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_') => {
-                Some(format!("zoommtg://zoom.us/join?confno={id}&pwd={p}"))
-            }
+            Some(p) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_') => Some(format!("zoommtg://zoom.us/join?confno={id}&pwd={p}")),
             Some(_) => None,
         };
     }
@@ -80,7 +79,13 @@ pub fn find_meeting_link(text: &str) -> Option<String> {
         let end = tail.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']')).unwrap_or(tail.len());
         let cand = tail[..end].trim_end_matches(['.', ',', ';', ':', '!']);
         if is_trusted_meeting_url(cand) {
-            let rank = if cand.contains("teams.") { 0 } else if cand.contains("zoom.us") { 1 } else { 2 };
+            let rank = if cand.contains("teams.") {
+                0
+            } else if cand.contains("zoom.us") {
+                1
+            } else {
+                2
+            };
             if best.as_ref().is_none_or(|(r, _)| rank < *r) {
                 best = Some((rank, cand.to_string()));
             }

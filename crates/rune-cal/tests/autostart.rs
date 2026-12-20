@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use jiff::civil::date;
 use jiff::tz::TimeZone;
-use rune_cal::autostart::{RunKey, VALUE_NAME, command_line, is_enabled};
 use rune_cal::State;
+use rune_cal::autostart::{RunKey, VALUE_NAME, command_line, is_enabled};
 
 #[derive(Default, Clone)]
 struct Shim(Arc<Mutex<HashMap<String, String>>>);

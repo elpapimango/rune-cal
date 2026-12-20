@@ -23,14 +23,7 @@ fn manager(dir: &std::path::Path, feeds: &[(&str, &str)]) -> SourceManager {
         .iter()
         .map(|(id, body)| {
             cache.store(id, feed(body).as_bytes(), &Meta::default()).unwrap();
-            SourceConfig {
-                id: SourceId((*id).into()),
-                name: (*id).into(),
-                kind: SourceKind::Ical,
-                poll: Some(Duration::ZERO),
-                enabled: true,
-                secret_key: format!("{id}-url"),
-            }
+            SourceConfig { id: SourceId((*id).into()), name: (*id).into(), kind: SourceKind::Ical, poll: Some(Duration::ZERO), enabled: true, secret_key: format!("{id}-url") }
         })
         .collect();
     SourceManager::new(cfgs, Box::new(InMemoryStore::default()), dir.to_path_buf(), None)

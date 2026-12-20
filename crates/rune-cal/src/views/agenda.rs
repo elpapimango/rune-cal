@@ -23,15 +23,8 @@ pub fn agenda_view(s: &State, t: &Tokens) -> El {
             let upcoming = !tagged && matches!(e.start, EventTime::Timed(a) if a >= s.now);
             if upcoming {
                 tagged = true;
-                list = list.child(
-                    el().key("up-next")
-                        .px(space::S3)
-                        .h(24.0)
-                        .center()
-                        .radius(radius::SM)
-                        .fill(t.accent.alpha(0.25))
-                        .child(text("Up next").font(TextStyle::new(13.0, 700.0)).color(t.text)),
-                );
+                list =
+                    list.child(el().key("up-next").px(space::S3).h(24.0).center().radius(radius::SM).fill(t.accent.alpha(0.25)).child(text("Up next").font(TextStyle::new(13.0, 700.0)).color(t.text)));
             }
             list = list.child(row_for(s, t, e));
         }
@@ -65,19 +58,18 @@ fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
             .on_press(move |s: &mut State| s.open_link(&url))
             .child(text("Join").font(TextStyle::new(13.0, 700.0)).color(Color::WHITE).a11y_hidden())
     });
-    row().key(format!("ag-{}", e.id.0))
+    row()
+        .key(format!("ag-{}", e.id.0))
         .w_full()
         .py(space::S2)
         .gap(space::S3)
         .center_y()
         .child(bar)
+        .child(col().w(84.0).child(text(time).font(TextStyle::new(13.0, 700.0)).color(t.text)).child(text(dur).font(type_::LABEL).color(t.muted)))
         .child(
-            col().w(84.0)
-                .child(text(time).font(TextStyle::new(13.0, 700.0)).color(t.text))
-                .child(text(dur).font(type_::LABEL).color(t.muted)),
-        )
-        .child(
-            col().grow(1.0).min_w(0.0)
+            col()
+                .grow(1.0)
+                .min_w(0.0)
                 .child(text(e.title.clone()).font(TextStyle::new(15.0, 700.0)).color(t.text).truncate())
                 .child(text(e.location.clone().unwrap_or_default()).font(type_::LABEL).color(t.muted).truncate()),
         )

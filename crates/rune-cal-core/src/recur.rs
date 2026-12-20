@@ -57,17 +57,7 @@ fn weekday(s: &str) -> Option<Weekday> {
 /// `None` when the rule uses something not supported (the series then shows only its first
 /// occurrence rather than a wrong pattern).
 fn parse_rule(s: &str) -> Option<Rule> {
-    let mut r = Rule {
-        freq: Freq::Daily,
-        interval: 1,
-        count: None,
-        until: None,
-        byday: vec![],
-        bymonthday: vec![],
-        bymonth: vec![],
-        bysetpos: vec![],
-        wkst: Weekday::Monday,
-    };
+    let mut r = Rule { freq: Freq::Daily, interval: 1, count: None, until: None, byday: vec![], bymonthday: vec![], bymonth: vec![], bysetpos: vec![], wkst: Weekday::Monday };
     let mut freq = None;
     for part in s.split(';') {
         let (k, v) = part.split_once('=')?;
@@ -163,9 +153,7 @@ fn period_dates(r: &Rule, d0: Date, k: i64) -> Option<Vec<Date>> {
         Freq::Weekly => {
             let ws = week_start(d0, r.wkst).checked_add(Span::new().try_days(step.checked_mul(7)?).ok()?).ok()?;
             let wds: Vec<Weekday> = if r.byday.is_empty() { vec![d0.weekday()] } else { r.byday.iter().map(|b| b.1).collect() };
-            wds.into_iter()
-                .filter_map(|wd| ws.checked_add(((wd.to_monday_zero_offset() - r.wkst.to_monday_zero_offset()).rem_euclid(7) as i64).days()).ok())
-                .collect()
+            wds.into_iter().filter_map(|wd| ws.checked_add(((wd.to_monday_zero_offset() - r.wkst.to_monday_zero_offset()).rem_euclid(7) as i64).days()).ok()).collect()
         }
         Freq::Monthly => {
             let first = d0.first_of_month().checked_add(Span::new().try_months(step).ok()?).ok()?;

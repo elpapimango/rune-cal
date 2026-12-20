@@ -154,10 +154,7 @@ fn wrong_password_reports_auth_error_without_echoing_it() {
 
 #[test]
 fn each_calendar_becomes_a_calendar_info_with_its_own_colour_and_name() {
-    let cals = vec![
-        RemoteCalendar { href: "/a/".into(), name: "Home".into(), color: Some(0xFF2D55), tag: None },
-        RemoteCalendar { href: "/b/".into(), name: "".into(), color: None, tag: None },
-    ];
+    let cals = vec![RemoteCalendar { href: "/a/".into(), name: "Home".into(), color: Some(0xFF2D55), tag: None }, RemoteCalendar { href: "/b/".into(), name: "".into(), color: None, tag: None }];
     let infos = to_calendar_infos(&SourceId("icloud".into()), &cals);
     assert_eq!(infos.len(), 2);
     assert_eq!((infos[0].name.as_str(), infos[0].color), ("Home", 0xFF2D55));

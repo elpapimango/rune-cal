@@ -39,58 +39,45 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
     let head = row()
         .w_full()
         .child(el().size(CELL, 28.0).center().child(text("W").font(type_::LABEL).color(t.muted)))
-        .children(grid[0].iter().filter(shown).map(|d| {
-            el().grow(1.0).h(28.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::LABEL).color(t.text))
-        }));
+        .children(grid[0].iter().filter(shown).map(|d| el().grow(1.0).h(28.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::LABEL).color(t.text))));
     let rows = grid.iter().enumerate().map(|(i, week)| {
         let wn = week_number(week[0], s.settings.numbering, s.settings.first_day);
-        row()
-            .w_full()
-            .child(
-                el().key(format!("pk-wn-{i}"))
-                    .size(CELL, CELL)
-                    .center()
-                    .child(text(wn.to_string()).font(type_::LABEL).color(t.muted)),
-            )
-            .children(week.iter().filter(shown).map(|d| {
-                let d = *d;
-                let in_month = d.month() == month.month();
-                let selected = d == s.selected;
-                el().key(format!("pk-{d}"))
-                    .role("button")
-                    .label(d.to_string())
-                    .focusable(true)
-                    .grow(1.0)
-                    .h(CELL)
-                    .center()
-                    .on_press(move |s: &mut State| {
-                        s.selected = d;
-                        s.picker_open = false;
-                        s.scroll_pending = true;
-                    })
-                    .child(
-                        el().size(34.0, 34.0)
-                            .radius(17.0)
-                            .center()
-                            .fill(if selected { t.accent } else { rune::Color::TRANSPARENT })
-                            .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
-                            .child(
-                                text(d.day().to_string())
-                                    .font(type_::BODY)
-                                    .color(if selected { rune::Color::BLACK } else if in_month { t.text } else { t.muted })
-                                    .a11y_hidden(),
-                            ),
-                    )
-            }))
+        row().w_full().child(el().key(format!("pk-wn-{i}")).size(CELL, CELL).center().child(text(wn.to_string()).font(type_::LABEL).color(t.muted))).children(week.iter().filter(shown).map(|d| {
+            let d = *d;
+            let in_month = d.month() == month.month();
+            let selected = d == s.selected;
+            el().key(format!("pk-{d}"))
+                .role("button")
+                .label(d.to_string())
+                .focusable(true)
+                .grow(1.0)
+                .h(CELL)
+                .center()
+                .on_press(move |s: &mut State| {
+                    s.selected = d;
+                    s.picker_open = false;
+                    s.scroll_pending = true;
+                })
+                .child(
+                    el().size(34.0, 34.0)
+                        .radius(17.0)
+                        .center()
+                        .fill(if selected { t.accent } else { rune::Color::TRANSPARENT })
+                        .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
+                        .child(
+                            text(d.day().to_string())
+                                .font(type_::BODY)
+                                .color(if selected {
+                                    rune::Color::BLACK
+                                } else if in_month {
+                                    t.text
+                                } else {
+                                    t.muted
+                                })
+                                .a11y_hidden(),
+                        ),
+                )
+        }))
     });
-    col()
-        .key("date-picker")
-        .w_full()
-        .padding(space::S2)
-        .fill(t.surface)
-        .radius(radius::MD)
-        .border(1.0, t.border)
-        .child(title)
-        .child(head)
-        .children(rows)
+    col().key("date-picker").w_full().padding(space::S2).fill(t.surface).radius(radius::MD).border(1.0, t.border).child(title).child(head).children(rows)
 }

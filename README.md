@@ -34,12 +34,40 @@ Notes: no caption buttons are drawn (`Titlebar::controls(false)`), like the Micr
 `crates/rune-cal/build.rs` raises the main-thread stack to 16 MiB because Rune's debug builds overflow
 the default 1 MiB.
 
-## Spike notes (Task 4)
+## Using it
 
-Render the screens headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|picker|menu|res15|res10|res60|monday] --theme dark|light`.
-Zoom: Ctrl + mouse wheel (keeps the time under the pointer fixed), the +/- buttons or Ctrl +/- (5, 10, 15, 20, 30, 60 minutes per row). Not yet: recurring icon, Join button,
-search, Week/Month views, real settings.
+- **Add calendars** (More menu, Settings, Calendars): a *calendar link* (an iCal address: Google's secret address,
+  Microsoft 365's published link, any `.ics`/`webcal://`), a *CalDAV account* (iCloud with an app-specific password,
+  Nextcloud, Fastmail: every calendar in the account appears, each with its own colour and name) or a *news feed*
+  (RSS or Atom; each item is an all-day entry on its publication date).
+- **Secrets:** addresses, user names and passwords are stored only in Windows Credential Manager (`rune-cal:source-<id>`).
+  `sources.toml` in `%LOCALAPPDATA%\rune-cal` holds names, colours and intervals, never an address.
+- **Views:** Day (zoom with Ctrl + wheel, 5 to 60 minutes per row), Week (work week or full week), Month, Agenda; search box
+  in the header; week numbers and first day of the week in Settings.
+- **Reminders:** Settings, Reminders. "Calendar's own" uses each event's alarms (my times when it has none), "My times" ignores
+  them, "Off" silences. Toasts show title, time and place with a Join button for Teams/Zoom/Meet links.
+- **Links** open through the Windows association. Only web, mail, phone, Teams and Zoom addresses are opened; anything else is refused.
+- **Start with Windows** (Settings, Window) writes `HKCU\...\Run\rune-cal` and starts minimized.
 
-## Hand checks
-- msteams:/zoommtg: rewrites not yet checked on a real machine (default setting: see settings).
+Render a screen headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|week|month|picker|menu|settings|sources|res15|res10|res60|monday] --theme dark|light`
+(snapshots always use the sample calendar, never real data). `--fake` runs the window on the sample calendar.
 
+## Known limits (v1)
+
+- View only: no creating or editing events, no OAuth (Microsoft 365 works through its published iCal link).
+- CalDAV: visibility is per account, not per calendar; the whole calendar is downloaded when its tag changes (no time-range filter);
+  the server address must be https (plain http only for localhost).
+- Reminder override per calendar exists in the engine but has no screen yet.
+- RSS entries have no time of day; an item's link is only offered as "Join" when it is a Teams, Zoom or Meet address, otherwise it is shown as text.
+- Week view uses the selected day's row spec for every column; Week and Month hide the week strip.
+- No tooltips (Rune has none); the Join button's accessible label carries the address.
+
+## Not yet verified on a real machine (owner hand checks)
+
+- [ ] taskbar click and Win+1 open/close, Alt+Tab, Snap, Mica, focus loss and close behaviour, tray icon and menu, window position above the pinned button
+- [ ] app icon in the taskbar and tray; menus close on an outside click in the real window
+- [ ] `msteams:` / `zoommtg:` open the apps (if new Teams ignores `msteams:`, turn off "Open Teams and Zoom in their apps")
+- [ ] toast reminders: an event 6 minutes ahead gives both toasts with the window minimized; the Join button and a click on the toast
+- [ ] start with Windows: toggle the switch, check the Run key, sign out and in
+- [ ] CalDAV against iCloud or Nextcloud with a real account
+- [ ] adding the real Microsoft 365 link in the app (never put it in the repo, a config file or a log)

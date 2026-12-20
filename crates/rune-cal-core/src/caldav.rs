@@ -89,10 +89,11 @@ impl Origin {
         if href.starts_with('/') && !href.starts_with("//") {
             return Ok(href.to_string());
         }
-        if let Some((o, path)) = Origin::of(href) {
-            if o.scheme.eq_ignore_ascii_case(&self.scheme) && o.authority == self.authority {
-                return Ok(path);
-            }
+        if let Some((o, path)) = Origin::of(href)
+            && o.scheme.eq_ignore_ascii_case(&self.scheme)
+            && o.authority == self.authority
+        {
+            return Ok(path);
         }
         Err(FetchError::new("The server pointed to an address on another server; refusing"))
     }
@@ -146,12 +147,7 @@ impl Client {
             .map_err(|_| FetchError::new("The address is not valid"))?;
         let mut resp = self.agent.run(req).map_err(|e| FetchError::new(describe(&e)))?;
         match resp.status().as_u16() {
-            200 | 207 => resp
-                .body_mut()
-                .with_config()
-                .limit(MAX_BODY)
-                .read_to_string()
-                .map_err(|_| FetchError::new("The download was interrupted or is too large")),
+            200 | 207 => resp.body_mut().with_config().limit(MAX_BODY).read_to_string().map_err(|_| FetchError::new("The download was interrupted or is too large")),
             401 | 403 => Err(FetchError::new("The server rejected the user name or password")),
             404 | 410 => Err(FetchError::new("The server has no calendar service at this address")),
             301 | 302 | 307 | 308 => Err(FetchError::new("The server redirected elsewhere; use its final address")),
@@ -303,10 +299,10 @@ pub fn discover(acct: &CalDavAccount) -> Result<Vec<RemoteCalendar>, FetchError>
 
 /// The calendar's events as one iCalendar body, or `None` when its tag still equals `previous_tag`.
 pub fn fetch_events(acct: &CalDavAccount, cal: &RemoteCalendar, previous_tag: Option<&str>) -> Result<Option<Vec<u8>>, FetchError> {
-    if let (Some(prev), Some(cur)) = (previous_tag, cal.tag.as_deref()) {
-        if prev == cur {
-            return Ok(None);
-        }
+    if let (Some(prev), Some(cur)) = (previous_tag, cal.tag.as_deref())
+        && prev == cur
+    {
+        return Ok(None);
     }
     let (client, _) = Client::new(acct)?;
     let path = client.origin.resolve(&cal.href)?;

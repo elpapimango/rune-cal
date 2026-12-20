@@ -86,17 +86,14 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
                 s.scroll_pending = true;
             })
             .child(
-                col()
-                    .items_center()
-                    .child(text(fmt::weekday_initial(d)).font(type_::LABEL).color(t.muted).a11y_hidden())
-                    .child(
-                        el().size(26.0, 26.0)
-                            .radius(13.0)
-                            .center()
-                            .fill(if selected { t.accent } else { Color::TRANSPARENT })
-                            .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
-                            .child(text(d.day().to_string()).font(TextStyle::new(13.0, 600.0)).color(if selected { Color::BLACK } else { t.text }).a11y_hidden()),
-                    ),
+                col().items_center().child(text(fmt::weekday_initial(d)).font(type_::LABEL).color(t.muted).a11y_hidden()).child(
+                    el().size(26.0, 26.0)
+                        .radius(13.0)
+                        .center()
+                        .fill(if selected { t.accent } else { Color::TRANSPARENT })
+                        .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
+                        .child(text(d.day().to_string()).font(TextStyle::new(13.0, 600.0)).color(if selected { Color::BLACK } else { t.text }).a11y_hidden()),
+                ),
             )
     }));
 
@@ -114,7 +111,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
     // Hour labels, one per row, in a gutter beside the columns.
     let gutter = col().w(GUTTER).children((0..n_rows).map(|i| {
         let min = rs.start_min + i * rs.resolution_min;
-        let label = if min % 60 == 0 {
+        let label = if min.is_multiple_of(60) {
             let ts = jiff::Timestamp::from_second(from.as_second() + i64::from(min) * 60).unwrap();
             fmt::hour_label(ts, &s.tz)
         } else {
@@ -134,27 +131,26 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
             }
         }
         let lines = col().w_full().children((0..n_rows).map(|i| {
-            let on_hour = (rs.start_min + i * rs.resolution_min) % 60 == 0;
+            let on_hour = (rs.start_min + i * rs.resolution_min).is_multiple_of(60);
             el().w_full().h(ROW_PX).border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.border } else { t.border.alpha(0.35) })
         }));
         let (day_start, _) = s.day_range(d);
         let minutes_now = ((s.now.as_second() - day_start.as_second()).max(0) / 60) as u32;
-        let past_min = if d < s.today { Some(rs.end_min) } else if d == s.today { Some(minutes_now.min(rs.end_min)) } else { None }.filter(|m| *m > rs.start_min);
+        let past_min = if d < s.today {
+            Some(rs.end_min)
+        } else if d == s.today {
+            Some(minutes_now.min(rs.end_min))
+        } else {
+            None
+        }
+        .filter(|m| *m > rs.start_min);
         let shade = past_min.map(|m| el().pin(Some(0.0), Some(0.0), Some(0.0), None).h((m - rs.start_min) as f32 * ppm).fill(Color::BLACK.alpha(0.2)));
         let now_line = (d == s.today && minutes_now >= rs.start_min && minutes_now < rs.end_min).then(|| {
             let y = (minutes_now - rs.start_min) as f32 * ppm;
             el().key("now-line").pin(Some(0.0), Some(y - NOW_LINE_PX / 2.0), Some(0.0), None).h(NOW_LINE_PX).radius(NOW_LINE_PX / 2.0).fill(t.now_line)
         });
         let layer = el().pin(Some(0.0), Some(0.0), Some(1.0), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &day_events, c, rs)));
-        el().key(format!("wv-col-{d}"))
-            .grow(1.0)
-            .min_w(0.0)
-            .h(total_px)
-            .border_sides([0.0, 0.0, 0.0, 1.0], t.border.alpha(0.5))
-            .child(lines)
-            .children(shade)
-            .child(layer)
-            .children(now_line)
+        el().key(format!("wv-col-{d}")).grow(1.0).min_w(0.0).h(total_px).border_sides([0.0, 0.0, 0.0, 1.0], t.border.alpha(0.5)).child(lines).children(shade).child(layer).children(now_line)
     });
 
     let canvas = row().key("day-canvas").w_full().h(total_px).pr(space::S2).child(gutter).children(columns);

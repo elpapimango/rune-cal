@@ -16,14 +16,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
         .center_y()
         .radius(18.0)
         .border(1.0, t.border)
-        .child(
-            text_input(&s.search, type_::BODY)
-                .key("search-input")
-                .single_line()
-                .grow(1.0)
-                .min_w(0.0)
-                .on_edit(|s: &mut State| &mut s.search),
-        );
+        .child(text_input(&s.search, type_::BODY).key("search-input").single_line().grow(1.0).min_w(0.0).on_edit(|s: &mut State| &mut s.search));
     let date_title = row()
         .key("date-title")
         .role("button")
@@ -59,12 +52,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
             .min_h(20.0)
             .center_y()
             .on_press(|s: &mut State| s.refresh_now())
-            .child(
-                text(st.text)
-                    .font(type_::LABEL)
-                    .color(if st.failed { Color::srgb(0xD13438) } else { t.muted })
-                    .a11y_hidden(),
-            )
+            .child(text(st.text).font(type_::LABEL).color(if st.failed { Color::srgb(0xD13438) } else { t.muted }).a11y_hidden())
     });
     col()
         .w_full()
@@ -72,14 +60,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
         .pt(4.0)
         .gap(space::S3)
         .child(search)
-        .child(
-            row()
-                .w_full()
-                .center_y()
-                .justify_between()
-                .child(date_title)
-                .child(row().center_y().gap(space::S2).child(today).child(view_btn)),
-        )
+        .child(row().w_full().center_y().justify_between().child(date_title).child(row().center_y().gap(space::S2).child(today).child(view_btn)))
         .children(status)
 }
 
@@ -144,11 +125,6 @@ pub fn view_menu(s: &State, t: &Tokens) -> El {
                     s.update_app(|a| a.show_weekends = !a.show_weekends);
                     s.view_menu_open = false;
                 })
-                .child(
-                    text(if s.settings.show_weekends { "Work week only" } else { "Show weekends" })
-                        .font(type_::BODY)
-                        .color(t.text)
-                        .a11y_hidden(),
-                ),
+                .child(text(if s.settings.show_weekends { "Work week only" } else { "Show weekends" }).font(type_::BODY).color(t.text).a11y_hidden()),
         )
 }

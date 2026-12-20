@@ -16,14 +16,7 @@ pub struct ChromeState {
 
 pub fn frame(content: El, cs: &ChromeState) -> El {
     let t = cs.tokens;
-    col()
-        .key("frame")
-        .w_full()
-        .h_full()
-        .fill(t.bg)
-        .border(1.0, t.border)
-        .child(titlebar(cs))
-        .child(el().key("content").w_full().grow(1.0).child(content))
+    col().key("frame").w_full().h_full().fill(t.bg).border(1.0, t.border).child(titlebar(cs)).child(el().key("content").w_full().grow(1.0).child(content))
 }
 
 fn titlebar(cs: &ChromeState) -> El {

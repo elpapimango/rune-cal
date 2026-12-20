@@ -53,10 +53,7 @@ fn all_day_event_has_exclusive_end_date() {
 fn teams_link_found_in_body_becomes_meeting_link() {
     let cal = parse_ics(&fixture("exchange_like.ics"));
     let e = cal.events.iter().find(|e| e.uid == "teams-1").unwrap();
-    assert_eq!(
-        e.meeting_link.as_deref(),
-        Some("https://teams.microsoft.com/l/meetup-join/19%3ameeting_ABC%40thread.v2/0?context=%7b%7d")
-    );
+    assert_eq!(e.meeting_link.as_deref(), Some("https://teams.microsoft.com/l/meetup-join/19%3ameeting_ABC%40thread.v2/0?context=%7b%7d"));
     assert!(e.description.as_deref().unwrap().contains("Meeting ID: 1"), "\\n becomes a newline");
     let none = cal.events.iter().find(|e| e.uid == "budapest-1").unwrap();
     assert_eq!(none.meeting_link, None);
@@ -91,10 +88,7 @@ fn valarm_becomes_alarm_offset() {
 fn bom_and_folded_lines_parse() {
     let cal = parse_ics(&fixture("broken.ics"));
     let e = cal.events.iter().find(|e| e.uid == "folded-1").unwrap();
-    assert_eq!(
-        e.title,
-        "A very long title that the producer folded across several physical lines the way RFC 5545 asks for at seventy-five octets"
-    );
+    assert_eq!(e.title, "A very long title that the producer folded across several physical lines the way RFC 5545 asks for at seventy-five octets");
 }
 
 #[test]

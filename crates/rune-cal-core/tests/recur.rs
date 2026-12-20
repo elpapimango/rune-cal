@@ -67,10 +67,7 @@ fn cancelled_override_removes_the_occurrence() {
 fn daily_9am_chicago_stays_9am_across_dst_2026_03_08() {
     let raw = ics("BEGIN:VEVENT\nUID:d\nSUMMARY:Daily\nDTSTART;TZID=America/Chicago:20260306T090000\nDTEND;TZID=America/Chicago:20260306T100000\nRRULE:FREQ=DAILY\nEND:VEVENT\n");
     let v = run(&raw, "2026-03-06T00:00:00Z", "2026-03-11T00:00:00Z");
-    assert_eq!(
-        starts(&v),
-        ["2026-03-06T15:00:00Z", "2026-03-07T15:00:00Z", "2026-03-08T14:00:00Z", "2026-03-09T14:00:00Z", "2026-03-10T14:00:00Z"]
-    );
+    assert_eq!(starts(&v), ["2026-03-06T15:00:00Z", "2026-03-07T15:00:00Z", "2026-03-08T14:00:00Z", "2026-03-09T14:00:00Z", "2026-03-10T14:00:00Z"]);
 }
 
 #[test]
@@ -144,7 +141,11 @@ fn expand_two_thousand_events_in_a_month_under_200ms() {
     for i in 0..2000 {
         let day = 1 + (i % 28);
         if i % 20 == 0 {
-            text += &format!("BEGIN:VEVENT\nUID:r{i}\nSUMMARY:R{i}\nDTSTART;TZID=America/Chicago:2024{:02}{day:02}T090000\nDTEND;TZID=America/Chicago:2024{:02}{day:02}T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR\nEND:VEVENT\n", 1 + i % 12, 1 + i % 12);
+            text += &format!(
+                "BEGIN:VEVENT\nUID:r{i}\nSUMMARY:R{i}\nDTSTART;TZID=America/Chicago:2024{:02}{day:02}T090000\nDTEND;TZID=America/Chicago:2024{:02}{day:02}T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR\nEND:VEVENT\n",
+                1 + i % 12,
+                1 + i % 12
+            );
         } else {
             text += &format!("BEGIN:VEVENT\nUID:p{i}\nSUMMARY:P{i}\nDTSTART:2026{:02}{day:02}T100000Z\nDTEND:2026{:02}{day:02}T110000Z\nEND:VEVENT\n", 1 + i % 12, 1 + i % 12);
         }

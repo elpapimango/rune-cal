@@ -9,11 +9,7 @@ use crate::theme::Tokens;
 use rune_cal_core::weeks::{week_start, work_week_start};
 
 pub fn week_strip(s: &State, t: &Tokens) -> El {
-    let (start, days) = if s.settings.show_weekends {
-        (week_start(s.selected, s.settings.first_day), 7)
-    } else {
-        (work_week_start(s.selected), 5)
-    };
+    let (start, days) = if s.settings.show_weekends { (week_start(s.selected, s.settings.first_day), 7) } else { (work_week_start(s.selected), 5) };
     let cells = (0..days).map(|i| {
         let d = start.checked_add(i.days()).unwrap();
         let selected = d == s.selected;
@@ -52,13 +48,5 @@ pub fn week_strip(s: &State, t: &Tokens) -> El {
             .on_press(move |s: &mut State| s.selected = s.selected.checked_add(days.days()).unwrap())
             .child(text(glyph).font(type_::LABEL).color(t.muted).a11y_hidden())
     };
-    row()
-        .key("week-strip")
-        .w_full()
-        .px(space::S2)
-        .py(space::S2)
-        .center_y()
-        .child(arrow("wk-prev", "<", -7))
-        .child(row().grow(1.0).children(cells))
-        .child(arrow("wk-next", ">", 7))
+    row().key("week-strip").w_full().px(space::S2).py(space::S2).center_y().child(arrow("wk-prev", "<", -7)).child(row().grow(1.0).children(cells)).child(arrow("wk-next", ">", 7))
 }

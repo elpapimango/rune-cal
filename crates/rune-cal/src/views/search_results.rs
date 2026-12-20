@@ -63,13 +63,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
                     s.scroll_pending = true;
                 })
                 .child(el().size(4.0, 28.0).radius(2.0).fill(Color::srgb(color)))
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .child(text(e.title.clone()).font(type_::BODY).color(t.text).a11y_hidden())
-                        .child(text(when).font(type_::LABEL).color(t.muted).a11y_hidden()),
-                ),
+                .child(col().grow(1.0).min_w(0.0).child(text(e.title.clone()).font(type_::BODY).color(t.text).a11y_hidden()).child(text(when).font(type_::LABEL).color(t.muted).a11y_hidden())),
         );
     }
     list

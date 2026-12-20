@@ -75,11 +75,7 @@ pub fn fetch(url: &str, etag: Option<&str>) -> Result<Fetched, FetchError> {
         let mut resp = req.call().map_err(|e| FetchError::new(describe(&e)))?;
         match resp.status().as_u16() {
             301 | 302 | 303 | 307 | 308 => {
-                let target = resp
-                    .headers()
-                    .get("location")
-                    .and_then(|v| v.to_str().ok())
-                    .ok_or_else(|| FetchError::new("The server redirected without saying where"))?;
+                let target = resp.headers().get("location").and_then(|v| v.to_str().ok()).ok_or_else(|| FetchError::new("The server redirected without saying where"))?;
                 let next = resolve_redirect(&url, target)?;
                 if url.starts_with("https://") && !next.starts_with("https://") {
                     return Err(FetchError::new("The server redirected from https to an insecure address; refusing"));
@@ -89,12 +85,7 @@ pub fn fetch(url: &str, etag: Option<&str>) -> Result<Fetched, FetchError> {
             304 => return Ok(Fetched::NotModified),
             200 => {
                 let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
-                let bytes = resp
-                    .body_mut()
-                    .with_config()
-                    .limit(MAX_BODY)
-                    .read_to_vec()
-                    .map_err(|_| FetchError::new("The download was interrupted or is too large"))?;
+                let bytes = resp.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| FetchError::new("The download was interrupted or is too large"))?;
                 return Ok(Fetched::Body { bytes, etag });
             }
             401 | 403 => return Err(FetchError::new(format!("The server refused access (HTTP {})", resp.status().as_u16()))),

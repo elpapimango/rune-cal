@@ -7,7 +7,7 @@ use jiff::civil::Date;
 use quick_xml::Reader;
 use quick_xml::events::Event as Xml;
 
-use crate::ical::{ParsedCalendar, RawEvent};
+use crate::ical::{ParsedCalendar, RawEvent, is_trusted_meeting_url};
 use crate::model::{Busy, EventTime};
 
 const MAX_ITEMS: usize = 5000;
@@ -46,11 +46,7 @@ pub fn parse_feed(body: &[u8]) -> ParsedCalendar {
     let mut out = ParsedCalendar::default();
     let mut item: Option<Item> = None;
     let mut seen = 0usize;
-    loop {
-        let ev = match reader.read_event() {
-            Ok(e) => e,
-            Err(_) => break,
-        };
+    while let Ok(ev) = reader.read_event() {
         let empty = matches!(ev, Xml::Empty(_));
         match ev {
             Xml::Start(e) | Xml::Empty(e) => {
@@ -58,14 +54,15 @@ pub fn parse_feed(body: &[u8]) -> ParsedCalendar {
                 if name == "item" || name == "entry" {
                     item = Some(Item::default());
                 }
-                if name == "link" {
-                    if let Some(it) = item.as_mut() {
-                        let attr = |k: &[u8]| e.attributes().flatten().find(|a| a.key.local_name().as_ref() == k).map(|a| String::from_utf8_lossy(&a.value).into_owned());
-                        if let Some(href) = attr(b"href") {
-                            if matches!(attr(b"rel").as_deref(), None | Some("alternate")) && it.link.is_none() {
-                                it.link = Some(href);
-                            }
-                        }
+                if name == "link"
+                    && let Some(it) = item.as_mut()
+                {
+                    let attr = |k: &[u8]| e.attributes().flatten().find(|a| a.key.local_name().as_ref() == k).map(|a| String::from_utf8_lossy(&a.value).into_owned());
+                    if let Some(href) = attr(b"href")
+                        && matches!(attr(b"rel").as_deref(), None | Some("alternate"))
+                        && it.link.is_none()
+                    {
+                        it.link = Some(href);
                     }
                 }
                 if !empty {
@@ -73,15 +70,16 @@ pub fn parse_feed(body: &[u8]) -> ParsedCalendar {
                 }
             }
             Xml::End(_) => {
-                if let Some(name) = stack.pop() {
-                    if (name == "item" || name == "entry") && item.is_some() {
-                        seen += 1;
-                        if let Some(it) = item.take() {
-                            push_item(&mut out, it);
-                        }
-                        if seen >= MAX_ITEMS {
-                            break;
-                        }
+                if let Some(name) = stack.pop()
+                    && (name == "item" || name == "entry")
+                    && item.is_some()
+                {
+                    seen += 1;
+                    if let Some(it) = item.take() {
+                        push_item(&mut out, it);
+                    }
+                    if seen >= MAX_ITEMS {
+                        break;
                     }
                 }
             }
@@ -138,7 +136,15 @@ fn push_item(out: &mut ParsedCalendar, it: Item) {
     };
     let title = it.title.trim().to_string();
     let uid = if !it.id.is_empty() { it.id.clone() } else { it.link.clone().unwrap_or_else(|| format!("{title}@{day}")) };
-    let summary = it.summary.trim();
+    // Only a real meeting link earns a Join button; an article link is shown as text instead.
+    // A link that is not a web address is dropped.
+    let web = it.link.as_deref().filter(|l| l.starts_with("https://") || l.starts_with("http://"));
+    let meeting_link = web.filter(|l| is_trusted_meeting_url(l)).map(str::to_string);
+    let mut summary = it.summary.trim().to_string();
+    if let (Some(l), None) = (web, &meeting_link) {
+        summary = if summary.is_empty() { l.to_string() } else { format!("{summary}\n{l}") };
+    }
+    let summary = summary.as_str();
     out.events.push(RawEvent {
         uid,
         recurrence_id: None,
@@ -153,7 +159,7 @@ fn push_item(out: &mut ParsedCalendar, it: Item) {
         description: (!summary.is_empty()).then(|| summary.to_string()),
         busy: Busy::Free,
         cancelled: false,
-        meeting_link: it.link,
+        meeting_link,
         alarms: Vec::new(),
     });
 }

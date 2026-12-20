@@ -17,10 +17,7 @@ fn provider() -> FakeProvider {
 }
 fn day(d: Date) -> (Timestamp, Timestamp) {
     let z = tz();
-    (
-        d.to_zoned(z.clone()).unwrap().timestamp(),
-        d.checked_add(1.day()).unwrap().to_zoned(z).unwrap().timestamp(),
-    )
+    (d.to_zoned(z.clone()).unwrap().timestamp(), d.checked_add(1.day()).unwrap().to_zoned(z).unwrap().timestamp())
 }
 fn ts(t: &EventTime) -> Timestamp {
     match t {
@@ -45,24 +42,14 @@ fn fake_has_three_calendars_with_distinct_colours() {
 fn fake_day_contains_overlap_allday_midnight_cross_and_zero_length_events() {
     let ev = todays_events();
     assert!(ev.iter().any(|e| matches!(e.start, EventTime::AllDay(_))), "all-day");
-    assert!(
-        ev.iter().any(|e| ts(&e.start) == ts(&e.end) && matches!(e.start, EventTime::Timed(_))),
-        "zero length"
-    );
+    assert!(ev.iter().any(|e| ts(&e.start) == ts(&e.end) && matches!(e.start, EventTime::Timed(_))), "zero length");
     let (_, midnight) = day(today());
-    assert!(
-        ev.iter().any(|e| matches!(e.start, EventTime::Timed(_)) && ts(&e.start) < midnight && ts(&e.end) > midnight),
-        "crosses midnight"
-    );
+    assert!(ev.iter().any(|e| matches!(e.start, EventTime::Timed(_)) && ts(&e.start) < midnight && ts(&e.end) > midnight), "crosses midnight");
     assert!(ev.iter().any(|e| e.busy == Busy::Tentative), "tentative");
     assert!(ev.iter().any(|e| e.busy == Busy::OutOfOffice), "out of office");
     // four timed events that all overlap one instant
     let timed: Vec<&Event> = ev.iter().filter(|e| matches!(e.start, EventTime::Timed(_)) && ts(&e.start) < ts(&e.end)).collect();
-    let max_overlap = timed
-        .iter()
-        .map(|a| timed.iter().filter(|b| ts(&b.start) <= ts(&a.start) && ts(&b.end) > ts(&a.start)).count())
-        .max()
-        .unwrap();
+    let max_overlap = timed.iter().map(|a| timed.iter().filter(|b| ts(&b.start) <= ts(&a.start) && ts(&b.end) > ts(&a.start)).count()).max().unwrap();
     assert!(max_overlap >= 4, "four overlapping, got {max_overlap}");
 }
 

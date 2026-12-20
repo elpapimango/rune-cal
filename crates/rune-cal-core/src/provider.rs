@@ -13,11 +13,7 @@ pub trait EventProvider {
     /// The next `limit` events starting at or after `now`, skipping cancelled ones.
     fn up_next(&self, now: Timestamp, limit: usize) -> Vec<Event> {
         let horizon = now + (24 * 30).hours();
-        self.events_in(now, horizon)
-            .into_iter()
-            .filter(|e| !e.cancelled && starts_at_or_after(e, now))
-            .take(limit)
-            .collect()
+        self.events_in(now, horizon).into_iter().filter(|e| !e.cancelled && starts_at_or_after(e, now)).take(limit).collect()
     }
 }
 

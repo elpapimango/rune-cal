@@ -1,3 +1,4 @@
+#![allow(clippy::field_reassign_with_default)]
 use rune_cal_core::settings::{CloseAction, FocusLoss, Settings, ThemeChoice};
 use rune_cal_core::weeks::{FirstDay, WeekNumbering};
 use std::time::Duration;

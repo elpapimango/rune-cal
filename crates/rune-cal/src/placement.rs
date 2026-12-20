@@ -69,10 +69,12 @@ pub mod win {
                     let Ok(el) = found.GetElement(i) else { continue };
                     let name = el.CurrentName().map(|s| s.to_string()).unwrap_or_default();
                     let id = el.CurrentAutomationId().map(|s| s.to_string()).unwrap_or_default();
-                    if super::is_our_taskbar_button(&name, &id) && let Ok(r) = el.CurrentBoundingRectangle() {
-                        if r.right > r.left && r.bottom > r.top {
-                            return Some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-                        }
+                    if super::is_our_taskbar_button(&name, &id)
+                        && let Ok(r) = el.CurrentBoundingRectangle()
+                        && r.right > r.left
+                        && r.bottom > r.top
+                    {
+                        return Some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
                     }
                 }
             }

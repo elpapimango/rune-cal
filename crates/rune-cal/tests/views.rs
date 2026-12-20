@@ -4,7 +4,7 @@ use jiff::{Timestamp, ToSpan};
 use rune::{Env, Mods, Runtime, WheelEvent};
 use rune_cal::{State, view};
 use rune_cal_core::fake::FakeProvider;
-use rune_cal_core::layout::{Offscreen, anchored_scroll, RESOLUTIONS, RowSpec, day_minutes, layout_day, zoom_in, zoom_out};
+use rune_cal_core::layout::{Offscreen, RESOLUTIONS, RowSpec, anchored_scroll, day_minutes, layout_day, zoom_in, zoom_out};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::provider::EventProvider;
 use rune_cal_core::weeks::{FirstDay, WeekNumbering};
@@ -38,10 +38,7 @@ fn title_pos(events: &[Event], placed: &[rune_cal_core::layout::Placed], title: 
 fn layout_four_overlapping_events_get_four_columns() {
     let ev = timed(&events_on(today()));
     let placed = layout_day(&ev, today(), &tz(), rows(30));
-    let four: Vec<_> = ["Lunch", "Inbox triage", "Design review", "Team lunch chat"]
-        .iter()
-        .map(|t| title_pos(&ev, &placed, t))
-        .collect();
+    let four: Vec<_> = ["Lunch", "Inbox triage", "Design review", "Team lunch chat"].iter().map(|t| title_pos(&ev, &placed, t)).collect();
     let cols: std::collections::HashSet<usize> = four.iter().map(|p| p.col).collect();
     assert_eq!(cols.len(), 4, "distinct columns");
     assert!(four.iter().all(|p| p.cols >= 4));

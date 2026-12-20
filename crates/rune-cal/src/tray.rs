@@ -7,10 +7,7 @@ pub const TOGGLE: &str = "toggle";
 pub const QUIT: &str = "quit";
 
 pub fn menu() -> Vec<TrayItem> {
-    vec![
-        TrayItem::Action { id: TOGGLE.into(), label: "Show or hide rune-cal".into(), enabled: true },
-        TrayItem::Action { id: QUIT.into(), label: "Quit".into(), enabled: true },
-    ]
+    vec![TrayItem::Action { id: TOGGLE.into(), label: "Show or hide rune-cal".into(), enabled: true }, TrayItem::Action { id: QUIT.into(), label: "Quit".into(), enabled: true }]
 }
 
 /// A calendar glyph as straight RGBA pixels, `size` x `size`: an accent rounded square, a white
@@ -32,7 +29,7 @@ pub fn icon_rgba(size: u32) -> Vec<u8> {
             }
             let (u, v) = (fx / n, fy / n);
             let band = (0.18..0.36).contains(&v) && (0.18..0.82).contains(&u);
-            let cell = |c: f32| ((u - c).abs() < 0.07) as bool;
+            let cell = |c: f32| (u - c).abs() < 0.07;
             let day = ((v - 0.52).abs() < 0.07 || (v - 0.74).abs() < 0.07) && (cell(0.3) || cell(0.5) || cell(0.7));
             let white = band || day;
             let i = ((y * size + x) * 4) as usize;

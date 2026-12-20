@@ -12,7 +12,8 @@ use rune_cal_core::provider::EventProvider;
 use rune_cal_core::secrets::{InMemoryStore, SecretStore};
 use rune_cal_core::sync::{SourceConfig, SourceKind, SourceManager, effective_interval, next_delay};
 
-const FEED: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Work\r\nBEGIN:VEVENT\r\nUID:e1\r\nSUMMARY:Planning\r\nDTSTART:20261221T150000Z\r\nDTEND:20261221T160000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+const FEED: &str =
+    "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Work\r\nBEGIN:VEVENT\r\nUID:e1\r\nSUMMARY:Planning\r\nDTSTART:20261221T150000Z\r\nDTEND:20261221T160000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
 #[derive(Clone, Debug)]
 struct Req {
@@ -45,9 +46,7 @@ fn serve(handler: impl Fn(usize, &Req) -> Reply + Send + 'static) -> TestServer 
     let (s2, c2) = (seen.clone(), count.clone());
     std::thread::spawn(move || {
         for request in server.incoming_requests() {
-            let req = Req {
-                if_none_match: request.headers().iter().find(|h| h.field.equiv("If-None-Match")).map(|h| h.value.to_string()),
-            };
+            let req = Req { if_none_match: request.headers().iter().find(|h| h.field.equiv("If-None-Match")).map(|h| h.value.to_string()) };
             let n = c2.fetch_add(1, Ordering::SeqCst);
             s2.lock().unwrap().push(req.clone());
             let r = handler(n, &req);
@@ -102,9 +101,13 @@ fn events(m: &SourceManager) -> usize {
 
 #[test]
 fn second_fetch_sends_if_none_match_and_keeps_cache_on_304() {
-    let srv = serve(|n, req| if n == 0 { ok() } else {
-        assert_eq!(req.if_none_match.as_deref(), Some("\"v1\""));
-        Reply { status: 304, body: "", etag: None, delay: Duration::ZERO }
+    let srv = serve(|n, req| {
+        if n == 0 {
+            ok()
+        } else {
+            assert_eq!(req.if_none_match.as_deref(), Some("\"v1\""));
+            Reply { status: 304, body: "", etag: None, delay: Duration::ZERO }
+        }
     });
     let dir = tempfile::tempdir().unwrap();
     let m = manager(dir.path(), vec![config("a", Some(Duration::ZERO))], &srv.url(), None);
@@ -161,7 +164,7 @@ fn error_messages_and_logs_never_contain_the_feed_url_or_password() {
     let leaks = |s: &str| ["hunter2", "secret-path", "abc123", "token=", "127.0.0.1"].iter().any(|n| s.contains(n));
     // a server that answers with errors, and a port nobody listens on
     let srv = serve(|_, _| Reply { status: 404, body: "not found: /private/secret-path", etag: None, delay: Duration::ZERO });
-    let dead = format!("http://user:hunter2@127.0.0.1:1/private/secret-path?token=abc123");
+    let dead = "http://user:hunter2@127.0.0.1:1/private/secret-path?token=abc123".to_string();
     for url in [srv.url(), dead] {
         let dir = tempfile::tempdir().unwrap();
         let m = manager(dir.path(), vec![config("a", Some(Duration::ZERO))], &url, None);

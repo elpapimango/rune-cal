@@ -55,12 +55,7 @@ pub fn sources_view(s: &State, t: &Tokens) -> El {
         None if s.sources.source.is_empty() => empty(t),
         None => list(s, t),
     };
-    col()
-        .key("sources-view")
-        .w_full()
-        .h_full()
-        .child(head)
-        .child(el().w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
+    col().key("sources-view").w_full().h_full().child(head).child(el().w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
 }
 
 fn empty(t: &Tokens) -> El {
@@ -101,13 +96,11 @@ fn list(s: &State, t: &Tokens) -> El {
                 .fill(t.surface)
                 .border(1.0, t.border)
                 .child(el().size(14.0, 14.0).radius(7.0).fill(rgb(src.color.unwrap_or_else(|| palette_color(0)))).opacity(if visible { 1.0 } else { 0.3 }))
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .child(text(name).font(type_::BODY).color(if visible { t.text } else { t.muted }))
-                        .child(text(line).font(type_::LABEL).color(if failed { Color::srgb(0xD13438) } else { t.muted })),
-                )
+                .child(col().grow(1.0).min_w(0.0).child(text(name).font(type_::BODY).color(if visible { t.text } else { t.muted })).child(text(line).font(type_::LABEL).color(if failed {
+                    Color::srgb(0xD13438)
+                } else {
+                    t.muted
+                })))
                 .child(
                     el().key(format!("src-vis-{id}"))
                         .role("switch")
@@ -129,9 +122,11 @@ fn list(s: &State, t: &Tokens) -> El {
 }
 
 fn field(t: &Tokens, label: &str, input: El) -> El {
-    col().w_full().gap(space::S1).child(text(label.to_string()).font(type_::LABEL).color(t.muted)).child(
-        row().w_full().px(space::S3).min_h(36.0).center_y().radius(radius::SM).border(1.0, t.border).fill(t.surface).child(input.grow(1.0).min_w(0.0)),
-    )
+    col()
+        .w_full()
+        .gap(space::S1)
+        .child(text(label.to_string()).font(type_::LABEL).color(t.muted))
+        .child(row().w_full().px(space::S3).min_h(36.0).center_y().radius(radius::SM).border(1.0, t.border).fill(t.surface).child(input.grow(1.0).min_w(0.0)))
 }
 
 fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
@@ -140,29 +135,31 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
     let mut c = col().key("edit-form").w_full().px(space::S3).pt(space::S2).pb(24.0).gap(space::S3);
     c = c.child(text(if adding { "Add a calendar" } else { "Edit calendar" }).font(type_::TITLE).color(t.text));
     if adding {
-        let kinds = [("edit-kind-link", "Calendar link", false, false), ("edit-kind-caldav", "CalDAV account", true, false), ("edit-kind-rss", "News feed", false, true)].into_iter().map(|(key, label, caldav, rss)| {
-            let on = ed.caldav == caldav && ed.rss == rss;
-            el().key(key)
-                .role("button")
-                .label(label)
-                .checked(on)
-                .focusable(true)
-                .grow(1.0)
-                .min_w(0.0)
-                .h(30.0)
-                .center()
-                .radius(radius::SM)
-                .fill(if on { t.accent } else { Color::TRANSPARENT })
-                .hover(if on { t.accent } else { t.hover })
-                .on_press(move |s: &mut State| {
-                    if let Some(e) = &mut s.editor {
-                        e.caldav = caldav;
-                        e.rss = rss;
-                        e.error = None;
-                    }
-                })
-                .child(text(label).font(type_::LABEL).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
-        });
+        let kinds = [("edit-kind-link", "Calendar link", false, false), ("edit-kind-caldav", "CalDAV account", true, false), ("edit-kind-rss", "News feed", false, true)].into_iter().map(
+            |(key, label, caldav, rss)| {
+                let on = ed.caldav == caldav && ed.rss == rss;
+                el().key(key)
+                    .role("button")
+                    .label(label)
+                    .checked(on)
+                    .focusable(true)
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .h(30.0)
+                    .center()
+                    .radius(radius::SM)
+                    .fill(if on { t.accent } else { Color::TRANSPARENT })
+                    .hover(if on { t.accent } else { t.hover })
+                    .on_press(move |s: &mut State| {
+                        if let Some(e) = &mut s.editor {
+                            e.caldav = caldav;
+                            e.rss = rss;
+                            e.error = None;
+                        }
+                    })
+                    .child(text(label).font(type_::LABEL).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
+            },
+        );
         c = c.child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).border(1.0, t.border).children(kinds));
     }
     c = c.child(field(t, "Name (optional)", text_input(&s.edit_name, style).key("edit-name").single_line().on_edit(|s: &mut State| &mut s.edit_name)));

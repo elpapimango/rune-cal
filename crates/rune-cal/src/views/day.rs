@@ -17,7 +17,7 @@ pub const NOW_LINE_PX: f32 = 3.0;
 pub fn is_past(e: &Event, now: jiff::Timestamp, tz: &jiff::tz::TimeZone) -> bool {
     match e.end {
         EventTime::Timed(end) => end <= now,
-        EventTime::AllDay(d) => d.to_zoned(tz.clone()).map_or(false, |z| z.timestamp() <= now),
+        EventTime::AllDay(d) => d.to_zoned(tz.clone()).is_ok_and(|z| z.timestamp() <= now),
     }
 }
 
@@ -43,7 +43,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
 
     let grid = col().w_full().children((0..n_rows).map(|i| {
         let min = rs.start_min + i * rs.resolution_min;
-        let on_hour = min % 60 == 0;
+        let on_hour = min.is_multiple_of(60);
         let ts = jiff::Timestamp::from_second(day_start + i64::from(min) * 60).unwrap();
         let label = if on_hour { fmt::hour_label(ts, &s.tz) } else { String::new() };
         row()
@@ -63,12 +63,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
         None
     }
     .filter(|m| *m > rs.start_min);
-    let shade = past_min.map(|m| {
-        el().key("past-shade")
-            .pin(Some(0.0), Some(0.0), Some(0.0), None)
-            .h((m - rs.start_min) as f32 * ppm)
-            .fill(Color::BLACK.alpha(0.2))
-    });
+    let shade = past_min.map(|m| el().key("past-shade").pin(Some(0.0), Some(0.0), Some(0.0), None).h((m - rs.start_min) as f32 * ppm).fill(Color::BLACK.alpha(0.2)));
 
     let mut clusters: Vec<Vec<&Placed>> = Vec::new();
     for p in placed.iter().filter(|p| p.offscreen == Offscreen::No) {
@@ -77,21 +72,12 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
             _ => clusters.push(vec![p]),
         }
     }
-    let layer = el().key("events").pin(Some(GUTTER), Some(0.0), Some(space::S2), Some(0.0)).children(
-        clusters.into_iter().map(|c| cluster(s, t, &timed, c, rs)),
-    );
+    let layer = el().key("events").pin(Some(GUTTER), Some(0.0), Some(space::S2), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &timed, c, rs)));
 
-    let now_line = (s.selected == s.today)
-        .then(|| s.minutes_since_day_start(s.now))
-        .filter(|m| *m >= rs.start_min && *m < rs.end_min)
-        .map(|m| {
-            let y = (m - rs.start_min) as f32 * ppm;
-            el().key("now-line")
-                .pin(Some(GUTTER - 4.0), Some(y - NOW_LINE_PX / 2.0), Some(0.0), None)
-                .h(NOW_LINE_PX)
-                .radius(NOW_LINE_PX / 2.0)
-                .fill(t.now_line)
-        });
+    let now_line = (s.selected == s.today).then(|| s.minutes_since_day_start(s.now)).filter(|m| *m >= rs.start_min && *m < rs.end_min).map(|m| {
+        let y = (m - rs.start_min) as f32 * ppm;
+        el().key("now-line").pin(Some(GUTTER - 4.0), Some(y - NOW_LINE_PX / 2.0), Some(0.0), None).h(NOW_LINE_PX).radius(NOW_LINE_PX / 2.0).fill(t.now_line)
+    });
 
     let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).children(shade).child(layer).children(now_line);
 
@@ -110,9 +96,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
     if !all_day.is_empty() {
         let pills = row().w_full().px(16.0).py(space::S1).gap(space::S1).children(all_day.iter().map(|e| {
             let c = Color::srgb(s.color_of(&e.calendar));
-            el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(
-                text(e.title.clone()).font(type_::LABEL).color(t.text),
-            )
+            el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::LABEL).color(t.text))
         }));
         body = col().key("day-view").w_full().grow(1.0).child(pills).child(el().w_full().grow(1.0).child(body));
     }
@@ -226,7 +210,8 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
         let _ = when;
         c
     };
-    row().key(format!("ev-{}", e.id.0))
+    row()
+        .key(format!("ev-{}", e.id.0))
         .w_full()
         .h((h - 1.0).max(8.0))
         .radius(4.0)

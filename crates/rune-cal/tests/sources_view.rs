@@ -51,11 +51,9 @@ fn failed_refresh_with_cache_shows_events_and_status() {
     let dir = tempfile::tempdir().unwrap();
     // A source that was fetched before (its feed is cached) but whose address is gone: every refresh fails.
     Cache::new(dir.path().join("cache")).store("work", FEED.as_bytes(), &Meta::default()).unwrap();
-    SourcesFile {
-        source: vec![StoredSource { id: "work".into(), name: "Work".into(), kind: "ical".into(), poll_minutes: Some(5), enabled: true, visible: true, color: None }],
-    }
-    .save(&dir.path().join("sources.toml"))
-    .unwrap();
+    SourcesFile { source: vec![StoredSource { id: "work".into(), name: "Work".into(), kind: "ical".into(), poll_minutes: Some(5), enabled: true, visible: true, color: None }] }
+        .save(&dir.path().join("sources.toml"))
+        .unwrap();
     let today = date(2026, 12, 21);
     let now = today.at(10, 7, 0, 0).to_zoned(tz()).unwrap().timestamp();
     let s = State::real(today, now, tz(), dir.path().to_path_buf(), Box::new(InMemoryStore::default()));
