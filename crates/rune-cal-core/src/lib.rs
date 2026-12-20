@@ -1,1 +1,7 @@
-//! rune-cal-core: calendar data, no UI.
+//! rune-cal-core: calendar data, sources, recurrence, reminders. No UI dependency.
+
+pub mod model;
+pub mod provider;
+
+#[cfg(feature = "fake")]
+pub mod fake;
