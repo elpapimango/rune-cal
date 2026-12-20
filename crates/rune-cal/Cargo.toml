@@ -1,0 +1,10 @@
+[package]
+name = "rune-cal"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+rune = { workspace = true, default-features = true }
+rune-cal-core = { path = "../rune-cal-core", features = ["fake"] }
+jiff.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "rune-cal-core"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[features]
+fake = []
+
+[dependencies]
+jiff.workspace = true
