@@ -39,3 +39,7 @@ the default 1 MiB.
 Render the screens headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|picker|menu|res15|res10|res60|monday] --theme dark|light`.
 Zoom: Ctrl + mouse wheel (keeps the time under the pointer fixed), the +/- buttons or Ctrl +/- (5, 10, 15, 20, 30, 60 minutes per row). Not yet: recurring icon, Join button,
 search, Week/Month views, real settings.
+
+## Hand checks
+- msteams:/zoommtg: rewrites not yet checked on a real machine (default setting: see settings).
+

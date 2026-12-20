@@ -50,6 +50,21 @@ fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
         (EventTime::Timed(a), EventTime::Timed(b)) => (fmt::clock(a, &s.tz), fmt::duration((b.as_second() - a.as_second()) / 60)),
         _ => ("All day".to_string(), String::new()),
     };
+    let join = e.meeting_link.clone().map(|url| {
+        let shown = url.clone();
+        el().key(format!("join-{}", e.id.0))
+            .role("button")
+            .label(format!("Join meeting: {shown}"))
+            .focusable(true)
+            .h(28.0)
+            .px(space::S3)
+            .center()
+            .radius(radius::SM)
+            .fill(t.accent)
+            .hover(t.accent)
+            .on_press(move |s: &mut State| s.open_link(&url))
+            .child(text("Join").font(TextStyle::new(13.0, 700.0)).color(Color::WHITE).a11y_hidden())
+    });
     row().key(format!("ag-{}", e.id.0))
         .w_full()
         .py(space::S2)
@@ -66,4 +81,5 @@ fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
                 .child(text(e.title.clone()).font(TextStyle::new(15.0, 700.0)).color(t.text).truncate())
                 .child(text(e.location.clone().unwrap_or_default()).font(type_::LABEL).color(t.muted).truncate()),
         )
+        .children(join)
 }

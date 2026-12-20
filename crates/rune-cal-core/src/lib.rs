@@ -16,4 +16,5 @@ pub mod tz;
 pub mod fake;
 pub mod ical;
 pub mod layout;
+pub mod links;
 pub mod weeks;

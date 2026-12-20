@@ -353,3 +353,16 @@ fn week_view_shares_zoom_and_visible_range_with_day_view() {
     rt.frame(1.0 / 60.0);
     assert_ne!(rt.state.settings.resolution_min, before);
 }
+
+#[test]
+fn agenda_shows_a_join_button_only_for_events_with_a_meeting_link() {
+    let s = view_state(rune_cal::ViewKind::Agenda);
+    let (from, to) = s.day_range(today());
+    let events = s.provider.events_in(from, to);
+    let with = events.iter().find(|e| e.meeting_link.is_some()).expect("sample data has a meeting");
+    let without = events.iter().find(|e| e.meeting_link.is_none()).unwrap();
+    let (with_id, without_id) = (with.id.0.clone(), without.id.0.clone());
+    let rt = runtime(s);
+    assert!(rt.find(&format!("join-{with_id}")).is_some());
+    assert!(rt.find(&format!("join-{without_id}")).is_none());
+}

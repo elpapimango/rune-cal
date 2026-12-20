@@ -71,6 +71,15 @@ pub struct Status {
 }
 
 impl State {
+    /// Opens a link from calendar data through Windows, if the allowlist accepts it.
+    pub fn open_link(&self, url: &str) {
+        use rune_cal_core::links::{LinkAction, classify_link};
+        match classify_link(url, self.app.open_teams_zoom_in_app) {
+            LinkAction::Open(u) => open_in_windows(&u),
+            LinkAction::Refuse => eprintln!("rune-cal: refused to open a link with an unsupported address"),
+        }
+    }
+
     /// A state over the real sources kept in `dir` (`sources.toml`, `cache/`); addresses are in `secrets`.
     pub fn real(today: Date, now: Timestamp, tz: TimeZone, dir: PathBuf, secrets: Box<dyn SecretStore>) -> Self {
         let mut s = Self::fake(today, now, tz);
@@ -233,3 +242,16 @@ impl State {
         h
     }
 }
+
+#[cfg(windows)]
+fn open_in_windows(url: &str) {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (verb, target) = (wide("open"), wide(url));
+    unsafe {
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
+    }
+}
+
+#[cfg(not(windows))]
+fn open_in_windows(_url: &str) {}

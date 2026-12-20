@@ -197,7 +197,7 @@ fn parse_duration(s: &str) -> Option<SignedDuration> {
 /// A link is a meeting link only if it is https, on a known provider's own host (not merely
 /// mentioning it), without credentials or a port, and on that provider's meeting path. The result
 /// is opened with the system handler, so nothing else gets through.
-fn is_trusted_meeting_url(url: &str) -> bool {
+pub fn is_trusted_meeting_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else { return false };
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (host, path) = (&rest[..end], &rest[end..]);
