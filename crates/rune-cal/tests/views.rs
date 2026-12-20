@@ -252,3 +252,104 @@ fn the_view_menu_switches_between_work_week_and_full_week() {
     assert!(rt.state.settings.show_weekends && rt.state.app.show_weekends);
     assert!(rt.find("wk-2026-12-26").is_some(), "Saturday is back in the strip");
 }
+
+// ---- Week and Month views -------------------------------------------------------------------
+
+fn view_state(view: rune_cal::ViewKind) -> State {
+    let mut s = State::fake(today(), at(today(), 10, 7), tz()); // Monday 2026-12-21
+    s.view = view;
+    s
+}
+
+#[test]
+fn month_view_hides_saturday_and_sunday_by_default() {
+    let rt = runtime(view_state(rune_cal::ViewKind::Month));
+    assert!(rt.find("month-view").is_some());
+    assert!(rt.find("mo-2026-12-23").is_some());
+    assert!(rt.find("mo-2026-12-26").is_none(), "Saturday");
+    assert!(rt.find("mo-2026-12-27").is_none(), "Sunday");
+    let mut s = view_state(rune_cal::ViewKind::Month);
+    s.settings.show_weekends = true;
+    let rt = runtime(s);
+    assert!(rt.find("mo-2026-12-26").is_some() && rt.find("mo-2026-12-27").is_some());
+}
+
+#[test]
+fn week_view_shows_five_columns_by_default_and_seven_with_weekends() {
+    let rt = runtime(view_state(rune_cal::ViewKind::Week));
+    assert!(rt.find("week-view").is_some());
+    for d in 21..=25 {
+        assert!(rt.find(&format!("wv-head-2026-12-{d}")).is_some(), "day {d}");
+    }
+    assert!(rt.find("wv-head-2026-12-26").is_none() && rt.find("wv-head-2026-12-20").is_none());
+    let mut s = view_state(rune_cal::ViewKind::Week);
+    s.settings.show_weekends = true;
+    s.settings.first_day = FirstDay::Monday;
+    let rt = runtime(s);
+    assert!(rt.find("wv-head-2026-12-26").is_some() && rt.find("wv-head-2026-12-27").is_some());
+}
+
+#[test]
+fn month_grid_has_six_rows_and_a_week_number_column() {
+    let rt = runtime(view_state(rune_cal::ViewKind::Month));
+    for i in 0..6 {
+        assert!(rt.find(&format!("mo-wn-{i}")).is_some(), "row {i}");
+    }
+    assert!(rt.find("mo-wn-6").is_none());
+}
+
+#[test]
+fn month_week_numbers_follow_numbering_setting() {
+    use rune_cal::views::month::week_numbers;
+    let mut s = view_state(rune_cal::ViewKind::Month);
+    s.selected = date(2027, 1, 5);
+    s.settings.show_weekends = true;
+    s.settings.first_day = FirstDay::Sunday;
+    s.settings.numbering = WeekNumbering::Us;
+    let us = week_numbers(&s);
+    s.settings.numbering = WeekNumbering::Iso;
+    let iso = week_numbers(&s);
+    assert_eq!(us.len(), 6);
+    assert_ne!(us, iso, "the first grid row holds Jan 1 2027: week 1 in the US system, week 52 in ISO");
+    assert_eq!(iso[0], 52, "Sunday 27 December 2026 is still in ISO week 52");
+    assert_eq!(us[0], 1);
+}
+
+#[test]
+fn week_view_columns_follow_first_day_setting() {
+    let mut s = view_state(rune_cal::ViewKind::Week);
+    s.settings.show_weekends = true;
+    s.settings.first_day = FirstDay::Sunday;
+    let rt = runtime(s);
+    assert!(rt.find("wv-head-2026-12-20").is_some() && rt.find("wv-head-2026-12-26").is_some());
+    assert!(rt.find("wv-head-2026-12-27").is_none());
+    let mut s = view_state(rune_cal::ViewKind::Week);
+    s.settings.show_weekends = true;
+    s.settings.first_day = FirstDay::Monday;
+    let rt = runtime(s);
+    assert!(rt.find("wv-head-2026-12-20").is_none() && rt.find("wv-head-2026-12-27").is_some());
+}
+
+#[test]
+fn week_header_shows_week_n_label() {
+    use rune_cal::views::week::week_label;
+    let mut s = view_state(rune_cal::ViewKind::Week);
+    s.settings.first_day = FirstDay::Monday;
+    s.settings.numbering = WeekNumbering::Iso;
+    assert_eq!(week_label(&s), "Week 52");
+    assert!(runtime(s).find("week-label").is_some());
+}
+
+#[test]
+fn week_view_shares_zoom_and_visible_range_with_day_view() {
+    let mut rt = runtime(view_state(rune_cal::ViewKind::Week));
+    assert!(rt.find("row-420").is_some(), "starts at 7 AM like the Day view");
+    assert!(rt.find("row-1140").is_none(), "ends at 7 PM");
+    assert!(rt.find("day-scroll").is_some());
+    let before = rt.state.settings.resolution_min;
+    let (x, y) = rt.find("zoom-in").expect("zoom buttons are shared");
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+    assert_ne!(rt.state.settings.resolution_min, before);
+}

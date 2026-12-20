@@ -25,14 +25,18 @@ use rune_cal_core::weeks::{FirstDay, WeekNumbering, default_numbering};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewKind {
     Day,
+    Week,
+    Month,
     Agenda,
 }
 
 impl ViewKind {
-    pub const ALL: [ViewKind; 2] = [ViewKind::Day, ViewKind::Agenda];
+    pub const ALL: [ViewKind; 4] = [ViewKind::Day, ViewKind::Week, ViewKind::Month, ViewKind::Agenda];
     pub fn label(self) -> &'static str {
         match self {
             ViewKind::Day => "Day",
+            ViewKind::Week => "Week",
+            ViewKind::Month => "Month",
             ViewKind::Agenda => "Agenda",
         }
     }
@@ -302,14 +306,17 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let body = match s.view {
         _ if views::search_results::active(s) => views::search_results::search_results(s, &t),
         ViewKind::Day => views::day::day_view(s, &t),
+        ViewKind::Week => views::week::week_view(s, &t),
+        ViewKind::Month => views::month::month_view(s, &t),
         ViewKind::Agenda => views::agenda::agenda_view(s, &t),
     };
-    let main = col()
-        .w_full()
-        .h_full()
-        .child(views::header::header(s, &t))
-        .child(views::week_strip::week_strip(s, &t))
-        .child(body);
+    let searching = views::search_results::active(s);
+    let mut main = col().w_full().h_full().child(views::header::header(s, &t));
+    // Week and Month show their own days; the strip is for the Day and Agenda views.
+    if !searching && matches!(s.view, ViewKind::Day | ViewKind::Agenda) {
+        main = main.child(views::week_strip::week_strip(s, &t));
+    }
+    let main = main.child(body);
     let mut root = el().w_full().h_full().child(main);
     if s.picker_open || s.view_menu_open || s.menu_open {
         // A click anywhere outside the open popup closes it.
@@ -359,7 +366,7 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
         tx.scroll_to("day-scroll", 0.0, y);
         changed = true;
     }
-    if s.scroll_pending && s.view == ViewKind::Day {
+    if s.scroll_pending && matches!(s.view, ViewKind::Day | ViewKind::Week) {
         s.scroll_pending = false;
         let rs = s.row_spec();
         let anchor = if s.selected == s.today { s.minutes_since_day_start(s.now) } else { rs.start_min };

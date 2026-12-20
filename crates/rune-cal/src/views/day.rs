@@ -95,12 +95,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
 
     let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).children(shade).child(layer).children(now_line);
 
-    let mut scroll = col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false })
-        .on_scroll_offset_state(|s: &mut State, pos: ScrollPos, tx: &mut Tx| {
-            s.scroll_y = pos.offset[1];
-            s.viewport_h = pos.viewport[1];
-            tx.live_only();
-        });
+    let mut scroll = timeline_scroll();
     if before > 0 {
         scroll = scroll.child(marker("earlier", before, t));
     }
@@ -109,18 +104,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
         scroll = scroll.child(marker("later", after, t));
     }
 
-    let zoom = row()
-        .key("zoom")
-        .pin(None, None, Some(space::S3), Some(space::S3))
-        .center_y()
-        .gap(space::S1)
-        .padding(space::S1)
-        .fill(t.surface)
-        .radius(radius::MD)
-        .border(1.0, t.border)
-        .child(zoom_button("zoom-out", "-", t, |s: &mut State, tx: &mut Tx| s.zoom_out(tx)))
-        .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::LABEL).color(t.muted)))
-        .child(zoom_button("zoom-in", "+", t, |s: &mut State, tx: &mut Tx| s.zoom_in(tx)));
+    let zoom = zoom_control(t, rs);
 
     let mut body = col().key("day-view").w_full().grow(1.0).child(area(scroll, zoom));
     if !all_day.is_empty() {
@@ -133,6 +117,31 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
         body = col().key("day-view").w_full().grow(1.0).child(pills).child(el().w_full().grow(1.0).child(body));
     }
     body
+}
+
+/// The zoom buttons and resolution label that float over a timeline (shared with the Week view).
+pub fn zoom_control(t: &Tokens, rs: RowSpec) -> El {
+    row()
+        .key("zoom")
+        .pin(None, None, Some(space::S3), Some(space::S3))
+        .center_y()
+        .gap(space::S1)
+        .padding(space::S1)
+        .fill(t.surface)
+        .radius(radius::MD)
+        .border(1.0, t.border)
+        .child(zoom_button("zoom-out", "-", t, |s: &mut State, tx: &mut Tx| s.zoom_out(tx)))
+        .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::LABEL).color(t.muted)))
+        .child(zoom_button("zoom-in", "+", t, |s: &mut State, tx: &mut Tx| s.zoom_in(tx)))
+}
+
+/// The scrolling container both timelines use: it reports its offset so zoom can anchor.
+pub fn timeline_scroll() -> El {
+    col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false }).on_scroll_offset_state(|s: &mut State, pos: ScrollPos, tx: &mut Tx| {
+        s.scroll_y = pos.offset[1];
+        s.viewport_h = pos.viewport[1];
+        tx.live_only();
+    })
 }
 
 fn marker(which: &str, n: usize, t: &Tokens) -> El {
@@ -162,7 +171,7 @@ fn zoom_button(key: &'static str, glyph: &'static str, t: &Tokens, f: fn(&mut St
         .child(text(glyph).font(TextStyle::new(16.0, 600.0)).color(t.text).a11y_hidden())
 }
 
-fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, rs: RowSpec) -> El {
+pub fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, rs: RowSpec) -> El {
     let ppm = px_per_min(rs.resolution_min);
     let clip = |p: &Placed| {
         let top = p.top_min.max(rs.start_min);
@@ -230,7 +239,7 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
 
 /// The scrolling timeline plus the zoom buttons. Ctrl + wheel zooms (a plain wheel falls
 /// through to the scroll view).
-fn area(scroll: El, zoom: El) -> El {
+pub fn area(scroll: El, zoom: El) -> El {
     el().key("day-area").w_full().grow(1.0).child(scroll).child(zoom).on_wheel(|s: &mut State, e: WheelEvent, _| {
         if !e.mods.ctrl {
             return false;

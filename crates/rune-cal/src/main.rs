@@ -65,6 +65,8 @@ fn main() {
         on_key: Some(on_key),
         scenes: &[
             ("agenda", |s| s.view = ViewKind::Agenda),
+            ("week", |s| s.view = ViewKind::Week),
+            ("month", |s| s.view = ViewKind::Month),
             ("picker", |s| s.picker_open = true),
             ("menu", |s| s.view_menu_open = true),
             ("settings", |s| s.settings_open = true),
