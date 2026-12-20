@@ -105,9 +105,9 @@ A narrow dark panel, default about 420 x 720, resizable.
   Bar styles in the reference: solid (busy), outlined (free), hatched
   (tentative), crossed (out of office). iCal carries TRANSP and STATUS, so
   rune-cal maps them the same way where the data allows.
-- Window behaviour: a normal resizable window with a pin-on-top toggle and a
-  tray icon to show or hide it. This was my proposal; the owner did not object.
-  See "Focus loss and closing" for the configurable parts.
+- Window behaviour: a taskbar app, like the Microsoft 365 companion. See
+  "Taskbar behaviour, focus loss and closing". A small spinner next to the date
+  title shows while a refresh is running (the reference has one).
 - A "Join" button on events with a meeting link (Teams, Zoom, Meet URL in the
   location or description), as in the reference.
 
@@ -161,9 +161,10 @@ Each source has a name, a colour, an on/off switch and a refresh interval.
   event has a meeting link; clicking it brings the panel forward on that event.
 - Each reminder fires once. The app remembers what it has fired, so a restart
   or a refresh does not repeat it, and an event that moves gets a fresh reminder.
-- Toasts need the app to be running. So closing the window hides it to the tray
-  (see below) and there is a "Start with Windows" setting. "Quit" in the tray
-  menu really exits.
+- Toasts need the app to be running, so the window is never closed by default:
+  it is minimized and the process keeps running (see below). There is a "Start
+  with Windows" setting that starts it minimized. If the owner quits the app, no
+  reminders fire until it runs again.
 - Windows toasts from an unpackaged desktop app need an app identity (an
   AppUserModelID registered through a Start-menu shortcut); the builder handles it.
 
@@ -182,14 +183,31 @@ Each source has a name, a colour, an on/off switch and a refresh interval.
   (default on). The builder must check on a real Windows machine that this works
   with new Teams.
 
-## Focus loss and closing
+## Taskbar behaviour, focus loss and closing
 
-- Setting: when the window loses focus, "Stay open" or "Hide to tray". My call:
-  default "Stay open". The pin toggle always wins; a pinned window never hides.
-- Setting: what the close button (X) does, "Hide to tray" (default, needed for
-  reminders) or "Quit".
-- Escape hides the window. The tray icon click and an optional global hotkey
-  show it.
+From the owner: the Microsoft 365 companion is not a tray app. It is pinned to
+the taskbar and opens and closes from its taskbar icon, and with the icon first
+on the taskbar Win+1 does the same. rune-cal works the same way, and there is
+no tray icon and no global hotkey in v1.
+
+- rune-cal is an ordinary app with a taskbar button. The owner pins it, and
+  clicking the button, or Win+N for its position, opens it when it is minimized,
+  minimizes it when it is active, and launches it when it is not running. This is
+  standard Windows taskbar behaviour; rune-cal needs no special hotkey code, but
+  the window must be a normal top-level window that shows in the taskbar and
+  honours minimize and restore (so the frameless custom window has to keep
+  those behaviours).
+- "Dismissed" means minimized, not hidden: the taskbar button and the running
+  process stay, so reminders keep working and the next click is instant.
+- Setting: when the window loses focus, "Stay open" or "Minimize". My call:
+  default "Stay open". The pin toggle always wins; a pinned window never
+  minimizes.
+- Setting: what the close button (X) does, "Minimize" (default, needed for
+  reminders) or "Quit". Escape minimizes.
+- A second launch (for example from the Start menu) brings the running window
+  forward instead of starting another copy.
+- The window remembers its size and position. On first run it opens near the
+  bottom of the screen above the taskbar, like the reference. (My call.)
 
 ## Day timeline: zoom and visible range
 
@@ -235,7 +253,7 @@ so that is built first with fake events, inside the two-crate structure.
   - queries: events in a date range, up next, search, week number for a date
     given the first-day and numbering settings.
 - `rune-cal`: the Rune app. Owns the window, theme, the views, settings screen,
-  tray icon and pin toggle. Talks to the core through a small interface so the
+  pin toggle and single-instance handling. Talks to the core through a small interface so the
   spike can plug in a fake provider.
 
 ### Build order
@@ -267,14 +285,15 @@ stay readable in both.
 ## Calls I made (not agreed with the owner)
 
 - Windows 11 only.
-- Default size about 420 x 720; pin and tray behaviour as above.
+- Default size about 420 x 720; taskbar-button behaviour, pin toggle and no
+  tray icon as above.
 - Week and Month views added to the reference's Day and Agenda.
 - RSS items become all-day entries.
 - Default week numbering follows the first-day setting as above.
 - Credentials in Windows Credential Manager.
 - Default poll 15 minutes; default reminders 5 minutes before and at the start;
   no reminders for all-day events.
-- Default focus-loss behaviour is "Stay open"; the close button hides to tray.
+- Default focus-loss behaviour is "Stay open"; the close button minimizes.
 - Default timeline resolution 30 minutes.
 - Only the schemes listed under "Links" are opened; Teams and Zoom links are
   rewritten to their app schemes by default.
@@ -288,5 +307,6 @@ stay readable in both.
 - Which toast mechanism to use, and the Windows app identity it needs.
 - Whether the Teams and Zoom scheme rewrite works with the owner's installed apps.
 - Whether search ships in v1 or comes right after.
-- The settings screen layout, and the tray and hotkey details.
+- The settings screen layout, and how the frameless window keeps normal
+  taskbar minimize/restore behaviour.
 - How Rune is pinned and which toolchain is used.
