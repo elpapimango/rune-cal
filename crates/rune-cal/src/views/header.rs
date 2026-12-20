@@ -97,10 +97,34 @@ pub fn view_menu(s: &State, t: &Tokens) -> El {
     };
     col()
         .key("view-menu")
-        .w(140.0)
+        .w(160.0)
         .padding(space::S1)
         .fill(t.surface)
         .radius(radius::MD)
         .border(1.0, t.border)
         .children(ViewKind::ALL.into_iter().map(item))
+        .child(el().w_full().h(1.0).my(space::S1).fill(t.border))
+        .child(
+            el().key("view-weekends")
+                .role("switch")
+                .label("Show weekends")
+                .checked(s.settings.show_weekends)
+                .focusable(true)
+                .w_full()
+                .h(32.0)
+                .px(space::S3)
+                .center_y()
+                .radius(radius::SM)
+                .hover(t.hover)
+                .on_press(|s: &mut State| {
+                    s.update_app(|a| a.show_weekends = !a.show_weekends);
+                    s.view_menu_open = false;
+                })
+                .child(
+                    text(if s.settings.show_weekends { "Work week only" } else { "Show weekends" })
+                        .font(type_::BODY)
+                        .color(t.text)
+                        .a11y_hidden(),
+                ),
+        )
 }

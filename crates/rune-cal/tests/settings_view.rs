@@ -1,0 +1,94 @@
+use jiff::civil::date;
+use jiff::tz::TimeZone;
+use rune::{Env, Runtime};
+use rune_cal::{State, view};
+use rune_cal_core::settings::{CloseAction, FocusLoss, Settings, ThemeChoice};
+use rune_cal_core::weeks::{FirstDay, WeekNumbering};
+
+fn state(path: Option<std::path::PathBuf>) -> State {
+    let tz = TimeZone::get("America/Chicago").unwrap();
+    let today = date(2026, 12, 21);
+    let now = today.at(10, 7, 0, 0).to_zoned(tz.clone()).unwrap().timestamp();
+    let mut s = State::fake(today, now, tz);
+    s.settings_path = path;
+    s
+}
+
+fn runtime(s: State) -> Runtime<State> {
+    let mut rt = Runtime::new(s, view, (420.0, 720.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(1.0 / 60.0);
+    rt
+}
+
+fn press(rt: &mut Runtime<State>, key: &str) {
+    let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no element {key}"));
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+}
+
+#[test]
+fn the_more_menu_opens_settings_and_settings_go_back() {
+    let mut rt = runtime(state(None));
+    assert!(rt.find("menu-settings").is_none());
+    press(&mut rt, "menu");
+    assert!(rt.find("menu-minimize").is_some() && rt.find("menu-quit").is_some());
+    press(&mut rt, "menu-settings");
+    assert!(rt.find("settings-view").is_some());
+    assert!(rt.find("menu-quit").is_none(), "the menu closes");
+    press(&mut rt, "settings-back");
+    assert!(rt.find("settings-view").is_none());
+}
+
+#[test]
+fn choosing_options_changes_the_app_and_view_settings_and_saves_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    let mut st = state(Some(path.clone()));
+    st.settings_open = true;
+    let mut rt = runtime(st);
+    press(&mut rt, "set-theme-dark");
+    press(&mut rt, "set-focus-minimize");
+    press(&mut rt, "set-close-quit");
+    press(&mut rt, "set-weekends");
+    press(&mut rt, "set-first-monday");
+    assert_eq!(rt.state.app.theme, ThemeChoice::Dark);
+    assert_eq!(rt.state.app.focus_loss, FocusLoss::Minimize);
+    assert_eq!(rt.state.app.close_action, CloseAction::Quit);
+    assert!(rt.state.settings.show_weekends, "the view follows");
+    assert_eq!(rt.state.settings.first_day, FirstDay::Monday);
+    assert_eq!(rt.state.app.week_numbering, WeekNumbering::Iso, "ISO goes with Monday");
+    let saved = Settings::load(&path);
+    assert_eq!(saved, rt.state.app, "every change is written to disk");
+}
+
+#[test]
+fn escape_closes_the_menu_and_settings_before_it_minimizes() {
+    let mut s = state(None);
+    s.settings_open = true;
+    s.menu_open = true;
+    assert!(!s.escape(), "first Escape only closes what is open");
+    assert!(!s.settings_open && !s.menu_open);
+    assert!(s.escape(), "with nothing open, Escape asks to minimize");
+}
+
+#[test]
+fn clicking_outside_an_open_menu_closes_it() {
+    let mut s = state(None);
+    s.menu_open = true;
+    let mut rt = runtime(s);
+    assert!(rt.find("more-menu").is_some());
+    rt.pointer_down(60.0, 600.0); // empty part of the window, away from the menu
+    rt.pointer_up(60.0, 600.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.menu_open, "a click outside dismisses the menu");
+}
+
+#[test]
+fn clicking_a_menu_item_still_works_with_the_scrim_behind() {
+    let mut s = state(None);
+    s.menu_open = true;
+    let mut rt = runtime(s);
+    press(&mut rt, "menu-settings");
+    assert!(rt.state.settings_open);
+}

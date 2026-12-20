@@ -201,3 +201,54 @@ fn date_picker_hides_weekend_columns_in_the_work_week() {
     assert!(rt.find("pk-2026-12-27").is_none(), "Sunday");
     assert!(rt.find("pk-wn-0").is_some(), "week numbers stay");
 }
+
+fn day_state(selected: Date) -> State {
+    let mut s = State::fake(today(), at(today(), 10, 7), tz());
+    s.selected = selected;
+    s
+}
+
+#[test]
+fn time_that_has_passed_is_shaded_and_the_future_is_not() {
+    let yesterday = today().checked_sub(1.day()).unwrap();
+    let tomorrow = today().checked_add(1.day()).unwrap();
+    assert!(runtime(day_state(today())).find("past-shade").is_some(), "today up to now");
+    assert!(runtime(day_state(yesterday)).find("past-shade").is_some(), "a past day entirely");
+    assert!(runtime(day_state(tomorrow)).find("past-shade").is_none(), "a future day not at all");
+}
+
+#[test]
+fn the_now_line_is_thick() {
+    let s = day_state(today());
+    let rt = runtime(s);
+    // 10:07 on a day starting at 07:00, 30 minutes a row: 187 minutes in, y = 187 * 28 / 30.
+    let (x, y) = rt.find("now-line").unwrap();
+    assert!(x >= 50.0 && y > 150.0, "the line is placed in the timeline, at {x},{y}");
+    assert_eq!(rune_cal::views::day::NOW_LINE_PX, 3.0);
+}
+
+#[test]
+fn an_event_is_past_once_it_has_ended() {
+    use rune_cal::views::day::is_past;
+    let now = at(today(), 10, 7);
+    let ev = |a, b| Event { start: EventTime::Timed(a), end: EventTime::Timed(b), ..events_on(today())[0].clone() };
+    assert!(is_past(&ev(at(today(), 8, 0), at(today(), 9, 0)), now, &tz()));
+    assert!(!is_past(&ev(at(today(), 9, 30), at(today(), 11, 0)), now, &tz()), "still running");
+    assert!(!is_past(&ev(at(today(), 12, 0), at(today(), 13, 0)), now, &tz()));
+}
+
+#[test]
+fn the_view_menu_switches_between_work_week_and_full_week() {
+    let mut rt = runtime(day_state(today()));
+    let press = |rt: &mut Runtime<State>, key: &str| {
+        let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no {key}"));
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    };
+    assert!(!rt.state.settings.show_weekends);
+    press(&mut rt, "view-btn");
+    press(&mut rt, "view-weekends");
+    assert!(rt.state.settings.show_weekends && rt.state.app.show_weekends);
+    assert!(rt.find("wk-2026-12-26").is_some(), "Saturday is back in the strip");
+}

@@ -6,15 +6,17 @@ pub mod placement;
 pub mod theme;
 pub mod tray;
 pub mod views;
+pub mod window_state;
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
-use rune::{Cx, El, KeyEvent, Tx, WindowBackdrop, col, el};
+use rune::{Cx, El, Key, KeyEvent, Tx, WindowBackdrop, col, el};
 use rune_cal_core::fake::FakeProvider;
 use rune_cal_core::layout::{RowSpec, anchored_scroll, day_minutes, zoom_in, zoom_out};
 use rune_cal_core::model::CalendarId;
 use rune_cal_core::provider::EventProvider;
+use rune_cal_core::settings::{Settings, ThemeChoice};
 use rune_cal_core::weeks::{FirstDay, WeekNumbering, default_numbering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +73,11 @@ pub struct State {
     pub picker_open: bool,
     pub picker_month: Date,
     pub settings: ViewSettings,
+    /// The saved settings; `settings` above is derived from them (`apply_settings`).
+    pub app: Settings,
+    pub settings_path: Option<std::path::PathBuf>,
+    pub settings_open: bool,
+    pub menu_open: bool,
     pub provider: Box<dyn EventProvider>,
     /// Scroll the Day timeline to the current time (or the first event) on the next poll.
     pub scroll_pending: bool,
@@ -80,6 +87,11 @@ pub struct State {
     /// Set by a zoom: scroll here on the next poll so the anchored time stays put.
     pub scroll_to_y: Option<f32>,
     pub wheel_accum: f32,
+    /// Outer position and size in physical pixels, updated as the window moves; saved once it settles.
+    pub geometry: Option<window_state::Geometry>,
+    pub geometry_changed_at: Option<Timestamp>,
+    /// The colour scheme last handed to Rune, so a settings change is applied once.
+    pub scheme_applied: Option<ThemeChoice>,
 }
 
 impl State {
@@ -95,6 +107,10 @@ impl State {
             picker_open: false,
             picker_month: today.first_of_month(),
             settings: ViewSettings::default(),
+            app: Settings::default(),
+            settings_path: None,
+            settings_open: false,
+            menu_open: false,
             provider: Box::new(FakeProvider::new(today, tz.clone())),
             tz,
             scroll_pending: true,
@@ -102,7 +118,68 @@ impl State {
             viewport_h: 500.0,
             scroll_to_y: None,
             wheel_accum: 0.0,
+            geometry: None,
+            geometry_changed_at: None,
+            scheme_applied: None,
         }
+    }
+
+    /// Where the settings live: `%APPDATA%\\rune-cal\\settings.toml`.
+    pub fn default_settings_path() -> Option<std::path::PathBuf> {
+        std::env::var_os("APPDATA").map(|d| std::path::PathBuf::from(d).join("rune-cal").join("settings.toml"))
+    }
+
+    /// Rebuilds the view settings from the saved ones.
+    pub fn apply_settings(&mut self) {
+        let a = &self.app;
+        self.settings = ViewSettings {
+            show_weekends: a.show_weekends,
+            first_day: a.first_day,
+            numbering: a.week_numbering,
+            resolution_min: a.resolution_min as u32,
+            day_start_hour: a.day_start_hour as u32,
+            day_end_hour: a.day_end_hour as u32,
+            all_day_hours: a.all_day_hours,
+        };
+        self.scroll_pending = true;
+    }
+
+    /// Changes a setting, applies it to the views and writes the file.
+    pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
+        f(&mut self.app);
+        self.apply_settings();
+        self.save_settings();
+    }
+
+    pub fn save_settings(&self) {
+        if let Some(path) = &self.settings_path {
+            if let Err(e) = self.app.save(path) {
+                eprintln!("rune-cal: could not save settings: {e}");
+            }
+        }
+    }
+
+    /// Escape: closes whatever is open and returns false; with nothing open, returns true when
+    /// the window should minimize.
+    pub fn close_popups(&mut self) {
+        self.menu_open = false;
+        self.picker_open = false;
+        self.view_menu_open = false;
+    }
+
+    pub fn escape(&mut self) -> bool {
+        if self.menu_open || self.settings_open || self.picker_open || self.view_menu_open {
+            self.menu_open = false;
+            self.settings_open = false;
+            self.picker_open = false;
+            self.view_menu_open = false;
+            return false;
+        }
+        window_state::on_event(&self.window_state(), window_state::Event::Escape) == window_state::Action::Minimize
+    }
+
+    pub fn window_state(&self) -> window_state::WindowState {
+        window_state::WindowState { pinned: self.pinned, focus_loss: self.app.focus_loss, close_action: self.app.close_action }
     }
 
     pub fn color_of(&self, cal: &CalendarId) -> u32 {
@@ -138,6 +215,8 @@ impl State {
         let py = pointer_y.unwrap_or(self.viewport_h / 2.0);
         let y = anchored_scroll(self.scroll_y, py, views::day::px_per_min(old), views::day::px_per_min(new));
         self.settings.resolution_min = new;
+        self.app.resolution_min = new as u8;
+        self.save_settings();
         self.scroll_to_y = Some(y);
         self.scroll_y = y;
     }
@@ -154,15 +233,28 @@ impl State {
 impl Default for State {
     fn default() -> Self {
         let now = jiff::Zoned::now();
-        Self::fake(now.date(), now.timestamp(), now.time_zone().clone())
+        let mut s = Self::fake(now.date(), now.timestamp(), now.time_zone().clone());
+        s.settings_path = Self::default_settings_path();
+        if let Some(p) = &s.settings_path {
+            s.app = Settings::load(p);
+            s.apply_settings();
+        }
+        s
     }
 }
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let dark = cx.system_dark();
+    let dark = match s.app.theme {
+        ThemeChoice::Light => false,
+        ThemeChoice::Dark => true,
+        ThemeChoice::System => cx.system_dark(),
+    };
     let backdrop_active = cx.window_backdrop() != WindowBackdrop::None;
     let t = theme::tokens(dark, backdrop_active);
     let cs = chrome::ChromeState { tokens: t, insets: cx.chrome_insets(), pinned: s.pinned };
+    if s.settings_open {
+        return chrome::frame(views::settings::settings_view(s, &t), &cs);
+    }
     let body = match s.view {
         ViewKind::Day => views::day::day_view(s, &t),
         ViewKind::Agenda => views::agenda::agenda_view(s, &t),
@@ -174,11 +266,18 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .child(views::week_strip::week_strip(s, &t))
         .child(body);
     let mut root = el().w_full().h_full().child(main);
+    if s.picker_open || s.view_menu_open || s.menu_open {
+        // A click anywhere outside the open popup closes it.
+        root = root.child(el().key("scrim").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).on_press(|s: &mut State| s.close_popups()));
+    }
     if s.picker_open {
         root = root.child(el().pin(Some(12.0), Some(84.0), Some(12.0), None).child(views::date_picker::date_picker(s, &t)));
     }
     if s.view_menu_open {
         root = root.child(el().pin(None, Some(84.0), Some(16.0), None).child(views::header::view_menu(s, &t)));
+    }
+    if s.menu_open {
+        root = root.child(el().pin(None, Some(4.0), Some(12.0), None).child(chrome::more_menu(&t)));
     }
     chrome::frame(root, &cs)
 }
@@ -190,6 +289,21 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
     if now.as_second() - s.now.as_second() >= 30 && s.today == jiff::Zoned::now().date() {
         s.now = now;
         changed = true;
+    }
+    if s.scheme_applied != Some(s.app.theme) {
+        s.scheme_applied = Some(s.app.theme);
+        tx.set_color_scheme(match s.app.theme {
+            ThemeChoice::Light => rune::ColorScheme::Light,
+            ThemeChoice::Dark => rune::ColorScheme::Dark,
+            ThemeChoice::System => rune::ColorScheme::System,
+        });
+        changed = true;
+    }
+    if let (Some(at), Some(g), Some(path)) = (s.geometry_changed_at, s.geometry, &s.settings_path) {
+        if now.as_second() - at.as_second() >= 1 {
+            window_state::save_geometry(path, g);
+            s.geometry_changed_at = None;
+        }
     }
     if let Some(y) = s.scroll_to_y.take() {
         tx.scroll_to("day-scroll", 0.0, y);
@@ -206,8 +320,15 @@ pub fn poll(s: &mut State, _t: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// Ctrl + plus / minus zoom the Day timeline.
+/// Ctrl + plus / minus zoom the Day timeline; Escape closes the open menu or settings, else
+/// minimizes the window.
 pub fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if ev.key == Key::Escape {
+        if s.escape() {
+            tx.minimize();
+        }
+        return true;
+    }
     if ev.is_command('=') || ev.is_command('+') {
         s.zoom_in(tx);
         true
@@ -217,4 +338,41 @@ pub fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     } else {
         false
     }
+}
+
+/// The window was asked to close (Alt+F4, taskbar menu): minimize or quit, as configured.
+pub fn on_close_request(s: &mut State, tx: &mut Tx) -> rune::CloseResponse {
+    match window_state::on_event(&s.window_state(), window_state::Event::CloseRequested) {
+        window_state::Action::Quit => rune::CloseResponse::Close,
+        _ => {
+            tx.minimize();
+            rune::CloseResponse::Defer
+        }
+    }
+}
+
+/// Focus loss (minimize if configured) and window geometry tracking.
+pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bool {
+    use rune::WindowEvent as W;
+    match ev {
+        W::Focused(false) => {
+            s.close_popups();
+            if window_state::on_event(&s.window_state(), window_state::Event::FocusLost) == window_state::Action::Minimize {
+                window_state::note_focus_minimize();
+                tx.minimize();
+            }
+        }
+        W::Moved { x, y } if *x > -30000 => {
+            let g = s.geometry.get_or_insert(window_state::Geometry { x: *x, y: *y, w: 0, h: 0 });
+            (g.x, g.y) = (*x, *y);
+            s.geometry_changed_at = Some(Timestamp::now());
+        }
+        W::Resized { width, height } if *width >= 200 && *height >= 200 => {
+            let g = s.geometry.get_or_insert(window_state::Geometry { x: 0, y: 0, w: 0, h: 0 });
+            (g.w, g.h) = (*width as i32, *height as i32);
+            s.geometry_changed_at = Some(Timestamp::now());
+        }
+        _ => {}
+    }
+    false
 }

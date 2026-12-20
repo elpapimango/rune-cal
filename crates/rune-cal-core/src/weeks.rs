@@ -3,13 +3,15 @@
 use jiff::ToSpan;
 use jiff::civil::Date;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FirstDay {
     Sunday,
     Monday,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum WeekNumbering {
     /// ISO 8601: weeks start on Monday, week 1 holds the year's first Thursday.
     Iso,

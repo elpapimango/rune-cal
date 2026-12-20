@@ -10,6 +10,16 @@ use rune_cal_core::model::{Busy, Event, EventTime};
 
 pub const ROW_PX: f32 = 28.0;
 pub const GUTTER: f32 = 56.0;
+/// The current-time line is thick enough to find at a glance.
+pub const NOW_LINE_PX: f32 = 3.0;
+
+/// An event is past once it has ended (all-day events at the end of their last day).
+pub fn is_past(e: &Event, now: jiff::Timestamp, tz: &jiff::tz::TimeZone) -> bool {
+    match e.end {
+        EventTime::Timed(end) => end <= now,
+        EventTime::AllDay(d) => d.to_zoned(tz.clone()).map_or(false, |z| z.timestamp() <= now),
+    }
+}
 
 pub fn px_per_min(res: u32) -> f32 {
     ROW_PX / res as f32
@@ -44,6 +54,22 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
             .child(el().grow(1.0).h_full().border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.border } else { t.border.alpha(0.35) }))
     }));
 
+    // Time that has gone by is darker: a whole past day, or today up to now.
+    let past_min = if s.selected < s.today {
+        Some(rs.end_min)
+    } else if s.selected == s.today {
+        Some(s.minutes_since_day_start(s.now).min(rs.end_min))
+    } else {
+        None
+    }
+    .filter(|m| *m > rs.start_min);
+    let shade = past_min.map(|m| {
+        el().key("past-shade")
+            .pin(Some(0.0), Some(0.0), Some(0.0), None)
+            .h((m - rs.start_min) as f32 * ppm)
+            .fill(Color::BLACK.alpha(0.2))
+    });
+
     let mut clusters: Vec<Vec<&Placed>> = Vec::new();
     for p in placed.iter().filter(|p| p.offscreen == Offscreen::No) {
         match clusters.last_mut() {
@@ -61,13 +87,13 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
         .map(|m| {
             let y = (m - rs.start_min) as f32 * ppm;
             el().key("now-line")
-                .pin(Some(GUTTER - 4.0), None, Some(0.0), None)
-                .absolute(GUTTER - 4.0, y - 1.0)
-                .h(2.0)
+                .pin(Some(GUTTER - 4.0), Some(y - NOW_LINE_PX / 2.0), Some(0.0), None)
+                .h(NOW_LINE_PX)
+                .radius(NOW_LINE_PX / 2.0)
                 .fill(t.now_line)
         });
 
-    let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).child(layer).children(now_line);
+    let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).children(shade).child(layer).children(now_line);
 
     let mut scroll = col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false })
         .on_scroll_offset_state(|s: &mut State, pos: ScrollPos, tx: &mut Tx| {
@@ -164,6 +190,13 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
         Busy::OutOfOffice => (base.mix(Color::BLACK, 0.35), base, Color::WHITE),
         Busy::Tentative => (base.alpha(0.35), base, t.text),
         Busy::Free => (Color::TRANSPARENT, base, t.text),
+    };
+    // Events that are over are darker and quieter.
+    let (fill, border, fg, base) = if is_past(e, s.now, &s.tz) {
+        let dim = |c: Color| c.mix(Color::BLACK, 0.5);
+        (dim(fill), dim(border), fg.alpha(0.7), dim(base))
+    } else {
+        (fill, border, fg, base)
     };
     let when = match (e.start, e.end) {
         (EventTime::Timed(a), EventTime::Timed(b)) => {
