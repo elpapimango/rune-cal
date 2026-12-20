@@ -1,0 +1,192 @@
+//! The Day timeline: hour rows, event blocks, now-line, zoom buttons and all-day pills.
+
+use jiff::ToSpan;
+use rune::tok::{radius, space, type_};
+use rune::{Color, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
+
+use crate::theme::Tokens;
+use crate::{State, fmt};
+use rune_cal_core::layout::{Offscreen, Placed, RowSpec, layout_day};
+use rune_cal_core::model::{Busy, Event, EventTime};
+
+pub const ROW_PX: f32 = 28.0;
+pub const GUTTER: f32 = 56.0;
+
+pub fn px_per_min(res: u32) -> f32 {
+    ROW_PX / res as f32
+}
+
+pub fn day_view(s: &State, t: &Tokens) -> El {
+    let rs = s.row_spec();
+    let (from, to) = s.day_range(s.selected);
+    let events = s.provider.events_in(from, to);
+    let all_day: Vec<&Event> = events.iter().filter(|e| matches!(e.start, EventTime::AllDay(_))).collect();
+    let timed: Vec<Event> = events.iter().filter(|e| matches!(e.start, EventTime::Timed(_))).cloned().collect();
+    let placed = layout_day(&timed, s.selected, &s.tz, rs);
+    let before = placed.iter().filter(|p| p.offscreen == Offscreen::Before).count();
+    let after = placed.iter().filter(|p| p.offscreen == Offscreen::After).count();
+
+    let ppm = px_per_min(rs.resolution_min);
+    let visible_min = rs.end_min - rs.start_min;
+    let total_px = visible_min as f32 * ppm;
+    let n_rows = visible_min.div_ceil(rs.resolution_min);
+    let day_start = from.as_second();
+
+    let grid = col().w_full().children((0..n_rows).map(|i| {
+        let min = rs.start_min + i * rs.resolution_min;
+        let on_hour = min % 60 == 0;
+        let ts = jiff::Timestamp::from_second(day_start + i64::from(min) * 60).unwrap();
+        let label = if on_hour { fmt::hour_label(ts, &s.tz) } else { String::new() };
+        row()
+            .key(format!("row-{min}"))
+            .w_full()
+            .h(ROW_PX)
+            .child(el().w(GUTTER).h_full().pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted)))
+            .child(el().grow(1.0).h_full().border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.border } else { t.border.alpha(0.35) }))
+    }));
+
+    let mut clusters: Vec<Vec<&Placed>> = Vec::new();
+    for p in placed.iter().filter(|p| p.offscreen == Offscreen::No) {
+        match clusters.last_mut() {
+            Some(c) if c[0].cluster == p.cluster => c.push(p),
+            _ => clusters.push(vec![p]),
+        }
+    }
+    let layer = el().key("events").pin(Some(GUTTER), Some(0.0), Some(space::S2), Some(0.0)).children(
+        clusters.into_iter().map(|c| cluster(s, t, &timed, c, rs)),
+    );
+
+    let now_line = (s.selected == s.today)
+        .then(|| s.minutes_since_day_start(s.now))
+        .filter(|m| *m >= rs.start_min && *m < rs.end_min)
+        .map(|m| {
+            let y = (m - rs.start_min) as f32 * ppm;
+            el().key("now-line")
+                .pin(Some(GUTTER - 4.0), None, Some(0.0), None)
+                .absolute(GUTTER - 4.0, y - 1.0)
+                .h(2.0)
+                .fill(t.now_line)
+        });
+
+    let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).child(layer).children(now_line);
+
+    let mut scroll = col().key("day-scroll").w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false });
+    if before > 0 {
+        scroll = scroll.child(marker("earlier", before, t));
+    }
+    scroll = scroll.child(canvas);
+    if after > 0 {
+        scroll = scroll.child(marker("later", after, t));
+    }
+
+    let zoom = row()
+        .key("zoom")
+        .pin(None, None, Some(space::S3), Some(space::S3))
+        .center_y()
+        .gap(space::S1)
+        .padding(space::S1)
+        .fill(t.surface)
+        .radius(radius::MD)
+        .border(1.0, t.border)
+        .child(zoom_button("zoom-out", "-", t, |s: &mut State, tx: &mut Tx| s.zoom_out(tx)))
+        .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::LABEL).color(t.muted)))
+        .child(zoom_button("zoom-in", "+", t, |s: &mut State, tx: &mut Tx| s.zoom_in(tx)));
+
+    let mut body = col().key("day-view").w_full().grow(1.0).child(el().w_full().grow(1.0).child(scroll).child(zoom));
+    if !all_day.is_empty() {
+        let pills = row().w_full().px(16.0).py(space::S1).gap(space::S1).children(all_day.iter().map(|e| {
+            let c = Color::srgb(s.color_of(&e.calendar));
+            el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(
+                text(e.title.clone()).font(type_::LABEL).color(t.text),
+            )
+        }));
+        body = col().key("day-view").w_full().grow(1.0).child(pills).child(el().w_full().grow(1.0).child(body));
+    }
+    body
+}
+
+fn marker(which: &str, n: usize, t: &Tokens) -> El {
+    el().key(format!("marker-{which}"))
+        .role("button")
+        .label(format!("{n} {which} events"))
+        .focusable(true)
+        .w_full()
+        .h(24.0)
+        .center()
+        .hover(t.hover)
+        .on_press(|s: &mut State| s.settings.all_day_hours = true)
+        .child(text(format!("{n} {which} (show all hours)")).font(type_::LABEL).color(t.muted).a11y_hidden())
+}
+
+fn zoom_button(key: &'static str, glyph: &'static str, t: &Tokens, f: fn(&mut State, &mut Tx)) -> El {
+    el().key(key)
+        .role("button")
+        .label(key.to_string())
+        .focusable(true)
+        .size(26.0, 26.0)
+        .center()
+        .radius(radius::SM)
+        .hover(t.hover)
+        .press(t.press)
+        .on_press(f)
+        .child(text(glyph).font(TextStyle::new(16.0, 600.0)).color(t.text).a11y_hidden())
+}
+
+fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, rs: RowSpec) -> El {
+    let ppm = px_per_min(rs.resolution_min);
+    let clip = |p: &Placed| {
+        let top = p.top_min.max(rs.start_min);
+        let bottom = (p.top_min + p.height_min).min(rs.end_min);
+        (top, bottom.max(top + 1))
+    };
+    let top = members.iter().map(|p| clip(p).0).min().unwrap();
+    let bottom = members.iter().map(|p| clip(p).1).max().unwrap();
+    let cols = members[0].cols;
+    let columns = (0..cols).map(|c| {
+        let blocks = members.iter().filter(|p| p.col == c).map(|p| {
+            let (ptop, pbottom) = clip(p);
+            let h = (pbottom - ptop) as f32 * ppm;
+            event_block(s, t, &events[p.event_index], h).absolute(0.0, (ptop - top) as f32 * ppm)
+        });
+        el().grow(1.0).min_w(0.0).h_full().pr(2.0).children(blocks)
+    });
+    row().absolute(0.0, (top - rs.start_min) as f32 * ppm).w_full().h((bottom - top) as f32 * ppm).children(columns)
+}
+
+fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
+    let base = Color::srgb(s.color_of(&e.calendar));
+    let (fill, border, fg) = match e.busy {
+        Busy::Busy => (base, base, Color::WHITE),
+        Busy::OutOfOffice => (base.mix(Color::BLACK, 0.35), base, Color::WHITE),
+        Busy::Tentative => (base.alpha(0.35), base, t.text),
+        Busy::Free => (Color::TRANSPARENT, base, t.text),
+    };
+    let when = match (e.start, e.end) {
+        (EventTime::Timed(a), EventTime::Timed(b)) => {
+            format!("{} {}", fmt::clock(a, &s.tz), fmt::duration((b.as_second() - a.as_second()) / 60))
+        }
+        _ => String::new(),
+    };
+    let title = text(e.title.clone()).font(TextStyle::new(13.0, 700.0)).color(fg).truncate();
+    let sub = e.location.clone().unwrap_or_default();
+    let content = if h < 44.0 {
+        row().w_full().min_w(0.0).center_y().gap(space::S2).child(title).child(text(sub).font(type_::LABEL).color(fg.alpha(0.85)).truncate())
+    } else {
+        let mut c = col().w_full().min_w(0.0).child(title);
+        c = c.child(text(sub).font(type_::LABEL).color(fg.alpha(0.85)).truncate());
+        if let Some(o) = &e.organizer {
+            c = c.child(text(o.clone()).font(type_::LABEL).color(fg.alpha(0.85)).truncate());
+        }
+        let _ = when;
+        c
+    };
+    row().key(format!("ev-{}", e.id.0))
+        .w_full()
+        .h((h - 1.0).max(8.0))
+        .radius(4.0)
+        .clip_rounded(4.0)
+        .fill(fill)
+        .border(1.0, border)
+        .child(el().w(4.0).h_full().fill(base))
+        .child(el().grow(1.0).min_w(0.0).h_full().px(space::S2).py(2.0).child(content))
+}

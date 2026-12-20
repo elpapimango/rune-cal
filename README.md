@@ -30,6 +30,12 @@ Still to confirm by hand (a script cannot click the real taskbar):
 - [ ] Alt+Tab lists it; Win+arrow snapping works
 - [ ] Mica shows through when the window is focused (Windows 11 22H2 or later)
 
-Notes: Rune's own caption buttons are used (`Titlebar::controls`), which keeps Snap and Alt+Space.
+Notes: no caption buttons are drawn (`Titlebar::controls(false)`), like the Microsoft companion; Rune still installs the custom frame, so Snap, Alt+Space and taskbar minimize/restore keep working. Quit and minimize live in the "..." menu (Task 5).
 `crates/rune-cal/build.rs` raises the main-thread stack to 16 MiB because Rune's debug builds overflow
 the default 1 MiB.
+
+## Spike notes (Task 4)
+
+Render the screens headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|picker|menu|res15|res10|res60|monday] --theme dark|light`.
+Zoom: the +/- buttons or Ctrl +/- (5, 10, 15, 20, 30, 60 minutes per row). Not yet: recurring icon, Join button,
+search, Week/Month views, real settings, Ctrl+wheel zoom.

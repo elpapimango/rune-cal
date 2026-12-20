@@ -1,0 +1,138 @@
+use jiff::civil::{Date, date};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan};
+use rune::{Env, Runtime};
+use rune_cal::{State, view};
+use rune_cal_core::fake::FakeProvider;
+use rune_cal_core::layout::{Offscreen, RESOLUTIONS, RowSpec, day_minutes, layout_day, zoom_in, zoom_out};
+use rune_cal_core::model::{Event, EventTime};
+use rune_cal_core::provider::EventProvider;
+use rune_cal_core::weeks::{FirstDay, WeekNumbering};
+
+fn tz() -> TimeZone {
+    TimeZone::get("America/Chicago").unwrap()
+}
+fn today() -> Date {
+    date(2026, 12, 21)
+}
+fn at(d: Date, h: i8, m: i8) -> Timestamp {
+    d.at(h, m, 0, 0).to_zoned(tz()).unwrap().timestamp()
+}
+fn events_on(d: Date) -> Vec<Event> {
+    let p = FakeProvider::new(today(), tz());
+    let a = at(d, 0, 0);
+    let b = at(d.checked_add(1.day()).unwrap(), 0, 0);
+    p.events_in(a, b)
+}
+fn timed(events: &[Event]) -> Vec<Event> {
+    events.iter().filter(|e| matches!(e.start, EventTime::Timed(_))).cloned().collect()
+}
+fn rows(res: u32) -> RowSpec {
+    RowSpec { resolution_min: res, start_min: 0, end_min: 24 * 60 }
+}
+fn title_pos(events: &[Event], placed: &[rune_cal_core::layout::Placed], title: &str) -> rune_cal_core::layout::Placed {
+    placed.iter().find(|p| events[p.event_index].title == title).unwrap().clone()
+}
+
+#[test]
+fn layout_four_overlapping_events_get_four_columns() {
+    let ev = timed(&events_on(today()));
+    let placed = layout_day(&ev, today(), &tz(), rows(30));
+    let four: Vec<_> = ["Lunch", "Inbox triage", "Design review", "Team lunch chat"]
+        .iter()
+        .map(|t| title_pos(&ev, &placed, t))
+        .collect();
+    let cols: std::collections::HashSet<usize> = four.iter().map(|p| p.col).collect();
+    assert_eq!(cols.len(), 4, "distinct columns");
+    assert!(four.iter().all(|p| p.cols >= 4));
+}
+
+#[test]
+fn layout_zero_length_event_has_minimum_height() {
+    let ev = timed(&events_on(today()));
+    let placed = layout_day(&ev, today(), &tz(), rows(30));
+    assert!(title_pos(&ev, &placed, "Submit report").height_min >= 15);
+}
+
+#[test]
+fn layout_event_crossing_midnight_is_clipped_to_each_day() {
+    let ev: Vec<Event> = timed(&events_on(today())).into_iter().filter(|e| e.title == "Release window").collect();
+    let p = layout_day(&ev, today(), &tz(), rows(30));
+    assert_eq!((p[0].top_min, p[0].height_min), (23 * 60 + 30, 30));
+    let next = today().checked_add(1.day()).unwrap();
+    let p = layout_day(&ev, next, &tz(), rows(30));
+    assert_eq!((p[0].top_min, p[0].height_min), (0, 30));
+}
+
+#[test]
+fn layout_event_after_day_end_hour_is_flagged_offscreen_not_dropped() {
+    let ev = timed(&events_on(today()));
+    let r = RowSpec { resolution_min: 30, start_min: 8 * 60, end_min: 18 * 60 };
+    let placed = layout_day(&ev, today(), &tz(), r);
+    assert_eq!(placed.len(), ev.len());
+    assert_eq!(title_pos(&ev, &placed, "Release window").offscreen, Offscreen::After);
+    assert_eq!(title_pos(&ev, &placed, "Lunch").offscreen, Offscreen::No);
+}
+
+#[test]
+fn dst_spring_forward_day_has_23_hour_rows() {
+    assert_eq!(day_minutes(date(2026, 3, 8), &tz()), 23 * 60);
+    assert_eq!(day_minutes(date(2026, 11, 1), &tz()), 25 * 60);
+    assert_eq!(day_minutes(date(2026, 12, 21), &tz()), 24 * 60);
+}
+
+#[test]
+fn zoom_steps_walk_5_10_15_20_30_60_and_stop_at_ends() {
+    assert_eq!(RESOLUTIONS, [5, 10, 15, 20, 30, 60]);
+    assert_eq!(zoom_in(60), 30);
+    assert_eq!(zoom_in(30), 20);
+    assert_eq!(zoom_in(5), 5);
+    assert_eq!(zoom_out(5), 10);
+    assert_eq!(zoom_out(60), 60);
+}
+
+fn state(selected: Date, first: FirstDay) -> State {
+    let mut s = State::fake(today(), at(today(), 10, 7), tz());
+    s.selected = selected;
+    s.settings.first_day = first;
+    s.settings.numbering = if first == FirstDay::Monday { WeekNumbering::Iso } else { WeekNumbering::Us };
+    s
+}
+fn runtime(s: State) -> Runtime<State> {
+    let mut rt = Runtime::new(s, view, (420.0, 720.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(0.0);
+    rt
+}
+
+#[test]
+fn day_tree_has_now_line_only_on_today() {
+    assert!(runtime(state(today(), FirstDay::Sunday)).find("now-line").is_some());
+    let tomorrow = today().checked_add(1.day()).unwrap();
+    assert!(runtime(state(tomorrow, FirstDay::Sunday)).find("now-line").is_none());
+}
+
+#[test]
+fn week_strip_starts_on_first_day_setting() {
+    for (first, expect) in [(FirstDay::Sunday, date(2026, 12, 20)), (FirstDay::Monday, date(2026, 12, 21))] {
+        let rt = runtime(state(today(), first));
+        let xs: Vec<(Date, f32)> = (0..7)
+            .map(|i| {
+                let d = expect.checked_add(i.days()).unwrap();
+                (d, rt.find(&format!("wk-{d}")).unwrap().0)
+            })
+            .collect();
+        let leftmost = xs.iter().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap().0;
+        assert_eq!(leftmost, expect);
+    }
+}
+
+#[test]
+fn date_picker_shows_week_number_column() {
+    let mut s = state(today(), FirstDay::Monday);
+    s.picker_open = true;
+    s.picker_month = date(2026, 12, 1);
+    let rt = runtime(s);
+    for i in 0..6 {
+        assert!(rt.find(&format!("pk-wn-{i}")).is_some(), "week number row {i}");
+    }
+}
