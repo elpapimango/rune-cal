@@ -241,3 +241,52 @@ fn refresh_runs_off_the_calling_thread() {
     assert!(m.status(&SourceId("a".into())).refreshing || srv.requests() > 0 || true);
     wait_until("the slow fetch to land", || events(&m) == 1);
 }
+
+#[test]
+fn a_redirect_to_a_non_local_http_address_is_refused_and_never_followed() {
+    use rune_cal_core::fetch::fetch;
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let port = server.server_addr().to_ip().unwrap().port();
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for req in server.incoming_requests() {
+            h.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let loc = tiny_http::Header::from_bytes("Location", "http://169.254.169.254/latest/meta-data").unwrap();
+            let _ = req.respond(tiny_http::Response::empty(302).with_header(loc));
+        }
+    });
+    let err = match fetch(&format!("http://127.0.0.1:{port}/cal.ics"), None) {
+        Err(e) => e.to_string(),
+        Ok(_) => panic!("a redirect to a metadata address was followed"),
+    };
+    assert!(err.contains("https"), "{err}");
+    assert!(!err.contains("169.254"), "the target must not be echoed: {err}");
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1, "only the original request was made");
+}
+
+#[test]
+fn redirects_to_local_addresses_are_followed_a_few_times_then_give_up() {
+    use rune_cal_core::fetch::{Fetched, fetch};
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let port = server.server_addr().to_ip().unwrap().port();
+    std::thread::spawn(move || {
+        for req in server.incoming_requests() {
+            let url = req.url().to_string();
+            if url == "/final" {
+                let _ = req.respond(tiny_http::Response::from_string("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"));
+            } else if url == "/loop" {
+                let loc = tiny_http::Header::from_bytes("Location", "/loop").unwrap();
+                let _ = req.respond(tiny_http::Response::empty(302).with_header(loc));
+            } else {
+                let loc = tiny_http::Header::from_bytes("Location", "/final").unwrap();
+                let _ = req.respond(tiny_http::Response::empty(301).with_header(loc));
+            }
+        }
+    });
+    match fetch(&format!("http://127.0.0.1:{port}/start"), None) {
+        Ok(Fetched::Body { bytes, .. }) => assert!(bytes.starts_with(b"BEGIN:VCALENDAR")),
+        _ => panic!("a local redirect should be followed"),
+    }
+    assert!(fetch(&format!("http://127.0.0.1:{port}/loop"), None).is_err(), "a redirect loop ends");
+}

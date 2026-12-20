@@ -51,37 +51,76 @@ pub fn normalize_url(raw: &str) -> Result<String, FetchError> {
     Err(FetchError::new("The address is not a web address"))
 }
 
+const MAX_REDIRECTS: usize = 5;
+
 pub fn fetch(url: &str, etag: Option<&str>) -> Result<Fetched, FetchError> {
-    let url = normalize_url(url)?;
+    let mut url = normalize_url(url)?;
     let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build();
+    // Redirects are followed here, not by ureq, so every hop is checked like the first address:
+    // https never falls back to http, and http stays on this computer.
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(tls)
         .http_status_as_error(false)
+        .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(90)))
         .timeout_connect(Some(Duration::from_secs(15)))
         .build()
         .into();
-    let mut req = agent.get(&url);
-    if let Some(e) = etag {
-        req = req.header("If-None-Match", e);
-    }
-    let mut resp = req.call().map_err(|e| FetchError::new(describe(&e)))?;
-    match resp.status().as_u16() {
-        304 => Ok(Fetched::NotModified),
-        200 => {
-            let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
-            let bytes = resp
-                .body_mut()
-                .with_config()
-                .limit(MAX_BODY)
-                .read_to_vec()
-                .map_err(|_| FetchError::new("The download was interrupted or is too large"))?;
-            Ok(Fetched::Body { bytes, etag })
+    for _ in 0..=MAX_REDIRECTS {
+        let mut req = agent.get(&url);
+        if let Some(e) = etag {
+            req = req.header("If-None-Match", e);
         }
-        401 | 403 => Err(FetchError::new(format!("The server refused access (HTTP {})", resp.status().as_u16()))),
-        404 | 410 => Err(FetchError::new(format!("The server has no calendar at this address (HTTP {})", resp.status().as_u16()))),
-        code => Err(FetchError::new(format!("The server answered HTTP {code}"))),
+        let mut resp = req.call().map_err(|e| FetchError::new(describe(&e)))?;
+        match resp.status().as_u16() {
+            301 | 302 | 303 | 307 | 308 => {
+                let target = resp
+                    .headers()
+                    .get("location")
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or_else(|| FetchError::new("The server redirected without saying where"))?;
+                let next = resolve_redirect(&url, target)?;
+                if url.starts_with("https://") && !next.starts_with("https://") {
+                    return Err(FetchError::new("The server redirected from https to an insecure address; refusing"));
+                }
+                url = next;
+            }
+            304 => return Ok(Fetched::NotModified),
+            200 => {
+                let etag = resp.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+                let bytes = resp
+                    .body_mut()
+                    .with_config()
+                    .limit(MAX_BODY)
+                    .read_to_vec()
+                    .map_err(|_| FetchError::new("The download was interrupted or is too large"))?;
+                return Ok(Fetched::Body { bytes, etag });
+            }
+            401 | 403 => return Err(FetchError::new(format!("The server refused access (HTTP {})", resp.status().as_u16()))),
+            404 | 410 => return Err(FetchError::new(format!("The server has no calendar at this address (HTTP {})", resp.status().as_u16()))),
+            code => return Err(FetchError::new(format!("The server answered HTTP {code}"))),
+        }
     }
+    Err(FetchError::new("The server redirected too many times"))
+}
+
+/// The absolute, validated address a `Location` header points to.
+fn resolve_redirect(base: &str, location: &str) -> Result<String, FetchError> {
+    let location = location.trim();
+    let absolute = if location.contains("://") {
+        location.to_string()
+    } else {
+        let scheme_end = base.find("://").map_or(0, |i| i + 3);
+        let origin_end = base[scheme_end..].find('/').map_or(base.len(), |i| scheme_end + i);
+        if let Some(path) = location.strip_prefix('/') {
+            format!("{}/{}", &base[..origin_end], path)
+        } else {
+            let dir_end = base.rfind('/').filter(|&i| i >= origin_end).map_or(origin_end, |i| i + 1);
+            let dir = &base[..dir_end];
+            format!("{}{}{}", dir, if dir.ends_with('/') { "" } else { "/" }, location)
+        }
+    };
+    normalize_url(&absolute)
 }
 
 /// Fixed wording per kind of failure. `ureq`'s own messages quote the address.
