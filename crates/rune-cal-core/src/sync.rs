@@ -66,6 +66,7 @@ struct SourceState {
     feed_name: Option<String>,
     status: SourceStatus,
     meta: Meta,
+    visible: bool,
     next_due: Option<Instant>,
     forced: bool,
 }
@@ -109,6 +110,7 @@ impl SourceManager {
                     feed_name: None,
                     status: SourceStatus::default(),
                     meta: Meta::default(),
+                    visible: true,
                     forced: false,
                 };
                 if let Some((body, meta)) = cache.load(&st.cfg.id.0) {
@@ -148,6 +150,16 @@ impl SourceManager {
         self.shared.wake.notify_all();
     }
 
+    /// Shows or hides a calendar. A hidden one stays listed (so it can be switched back on) but
+    /// contributes no events.
+    pub fn set_visible(&self, id: &SourceId, visible: bool) {
+        if let Ok(mut i) = self.shared.inner.lock() {
+            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
+                s.visible = visible;
+            }
+        }
+    }
+
     pub fn status(&self, id: &SourceId) -> SourceStatus {
         let i = self.shared.inner.lock().unwrap_or_else(|e| e.into_inner());
         i.sources.iter().find(|s| &s.cfg.id == id).map(|s| s.status.clone()).unwrap_or_default()
@@ -175,7 +187,7 @@ impl EventProvider for ManagerProvider {
                 source: s.cfg.id.clone(),
                 name: if s.cfg.name.is_empty() { s.feed_name.clone().unwrap_or_else(|| "Calendar".into()) } else { s.cfg.name.clone() },
                 color: PALETTE[n % PALETTE.len()],
-                visible: true,
+                visible: s.visible,
             })
             .collect()
     }
@@ -185,7 +197,7 @@ impl EventProvider for ManagerProvider {
         let mut out: Vec<Event> = i
             .sources
             .iter()
-            .filter(|s| s.cfg.enabled)
+            .filter(|s| s.cfg.enabled && s.visible)
             .flat_map(|s| expand_in(&s.raw, from, to, &CalendarId(s.cfg.id.0.clone()), &self.tz))
             .collect();
         let key = |e: &Event| match e.start {

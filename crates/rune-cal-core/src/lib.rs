@@ -4,6 +4,7 @@ pub mod cache;
 pub mod fetch;
 pub mod model;
 pub mod provider;
+pub mod query;
 pub mod recur;
 pub mod secrets;
 pub mod settings;
