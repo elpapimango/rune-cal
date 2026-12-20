@@ -156,6 +156,9 @@ fn parse_time(line: &Line, vtimezones: &[(String, String)]) -> Result<(EventTime
     Ok((EventTime::Timed(ts), Some(tz)))
 }
 
+/// Longer than this is nonsense for an event or an alarm (ten years).
+const MAX_DURATION_SECS: i64 = 10 * 366 * 86400;
+
 /// ISO 8601 duration as iCalendar writes it: `-PT15M`, `P1D`, `PT1H30M`, `P1W`.
 fn parse_duration(s: &str) -> Option<SignedDuration> {
     let s = s.trim();
@@ -172,7 +175,7 @@ fn parse_duration(s: &str) -> Option<SignedDuration> {
             'W' | 'D' | 'H' | 'M' | 'S' => {
                 let n: i64 = num.parse().ok()?;
                 num.clear();
-                secs += n * match (c, in_time) {
+                let unit: i64 = match (c, in_time) {
                     ('W', _) => 7 * 86400,
                     ('D', _) => 86400,
                     ('H', true) => 3600,
@@ -180,6 +183,10 @@ fn parse_duration(s: &str) -> Option<SignedDuration> {
                     ('S', true) => 1,
                     _ => return None,
                 };
+                secs = secs.checked_add(n.checked_mul(unit)?)?;
+                if secs > MAX_DURATION_SECS {
+                    return None;
+                }
             }
             _ => return None,
         }
@@ -187,21 +194,32 @@ fn parse_duration(s: &str) -> Option<SignedDuration> {
     num.is_empty().then(|| SignedDuration::from_secs(if neg { -secs } else { secs }))
 }
 
+/// A link is a meeting link only if it is https, on a known provider's own host (not merely
+/// mentioning it), without credentials or a port, and on that provider's meeting path. The result
+/// is opened with the system handler, so nothing else gets through.
+fn is_trusted_meeting_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (host, path) = (&rest[..end], &rest[end..]);
+    if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-') {
+        return false;
+    }
+    let host = host.to_ascii_lowercase();
+    match host.as_str() {
+        "teams.microsoft.com" => path.starts_with("/l/meetup-join/"),
+        "teams.live.com" => path.starts_with("/meet/"),
+        "meet.google.com" => path.len() > 1,
+        h if h == "zoom.us" || h.ends_with(".zoom.us") => path.starts_with("/j/"),
+        _ => false,
+    }
+}
+
 fn find_meeting_link(texts: &[Option<&str>]) -> Option<String> {
-    const MARKS: [&str; 5] = [
-        "https://teams.microsoft.com/l/meetup-join/",
-        "https://teams.live.com/meet/",
-        "https://meet.google.com/",
-        "https://zoom.us/j/",
-        ".zoom.us/j/",
-    ];
     for t in texts.iter().flatten() {
-        for m in MARKS {
-            if let Some(i) = t.find(m) {
-                // ".zoom.us/j/" is a suffix of a host name: back up to the scheme.
-                let start = if m.starts_with('.') { t[..i].rfind("https://")? } else { i };
-                let rest = &t[start..];
-                let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '>' | '"' | '<' | ')')).unwrap_or(rest.len());
+        for (i, _) in t.match_indices("https://") {
+            let rest = &t[i..];
+            let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '>' | '"' | '<' | ')')).unwrap_or(rest.len());
+            if is_trusted_meeting_url(&rest[..end]) {
                 return Some(rest[..end].to_string());
             }
         }
@@ -266,6 +284,7 @@ fn finish(d: Draft) -> Option<RawEvent> {
         .collect();
     let meeting_link = d
         .skype_url
+        .filter(|u| is_trusted_meeting_url(u))
         .or_else(|| find_meeting_link(&[d.url.as_deref(), d.description.as_deref(), d.location.as_deref()]));
     Some(RawEvent {
         uid: d.uid,

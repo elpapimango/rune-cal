@@ -128,3 +128,45 @@ fn garbage_input_returns_empty_without_panic() {
         assert!(cal.events.is_empty());
     }
 }
+
+fn one_event(extra: &str) -> rune_cal_core::ical::RawEvent {
+    let text = format!("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:X\r\nDTSTART:20261221T100000Z\r\nDTEND:20261221T110000Z\r\n{extra}END:VEVENT\r\nEND:VCALENDAR\r\n");
+    parse_ics(text.as_bytes()).events.into_iter().next().expect("event parsed")
+}
+
+#[test]
+fn meeting_links_must_be_https_on_the_provider_host() {
+    let link = |desc: &str| one_event(&format!("DESCRIPTION:{desc}\r\n")).meeting_link;
+    assert_eq!(link("Join https://acme.zoom.us/j/123456?pwd=abc now").as_deref(), Some("https://acme.zoom.us/j/123456?pwd=abc"));
+    assert_eq!(link("https://zoom.us/j/99").as_deref(), Some("https://zoom.us/j/99"));
+    assert_eq!(link("https://meet.google.com/abc-defg-hij").as_deref(), Some("https://meet.google.com/abc-defg-hij"));
+    // the provider's name inside someone else's URL is not the provider
+    assert_eq!(link("https://evil.example/redirect?to=.zoom.us/j/1"), None);
+    assert_eq!(link("https://evil.example/?u=https://zoom.us/j/1").as_deref(), Some("https://zoom.us/j/1"), "a real link later in the text is still found");
+    assert_eq!(link("https://zoom.us.attacker.com/j/1"), None);
+    assert_eq!(link("https://zoom.us@attacker.com/j/1"), None);
+    assert_eq!(link("http://zoom.us/j/1"), None, "plain http is refused");
+    assert_eq!(link("https://teams.microsoft.com.evil.example/l/meetup-join/x"), None);
+    assert_eq!(link("https://teams.microsoft.com/other/path"), None, "only the join path");
+}
+
+#[test]
+fn a_teams_url_property_is_checked_like_any_other_link() {
+    let e = one_event("X-MICROSOFT-SKYPETEAMSMEETINGURL:https://evil.example/phish\r\n");
+    assert_eq!(e.meeting_link, None);
+    let e = one_event("X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ax/0\r\n");
+    assert_eq!(e.meeting_link.as_deref(), Some("https://teams.microsoft.com/l/meetup-join/19%3ax/0"));
+    let e = one_event("X-MICROSOFT-SKYPETEAMSMEETINGURL:file:///c:/windows/system32/calc.exe\r\n");
+    assert_eq!(e.meeting_link, None);
+}
+
+#[test]
+fn absurd_durations_do_not_panic_or_overflow() {
+    for d in ["-P999999999999999D", "P9223372036854775807W", "-PT9223372036854775807H", "P99999999999999999999999D"] {
+        let e = one_event(&format!("BEGIN:VALARM\r\nTRIGGER:{d}\r\nEND:VALARM\r\n"));
+        assert!(e.alarms.is_empty(), "{d}");
+    }
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nSUMMARY:X\r\nDTSTART:20261221T100000Z\r\nDURATION:P9223372036854775807W\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let cal = parse_ics(text.as_bytes());
+    assert_eq!(cal.events.len(), 1, "the event survives a nonsense duration");
+}
