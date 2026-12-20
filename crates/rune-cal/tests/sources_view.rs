@@ -148,3 +148,18 @@ fn a_caldav_form_without_a_password_is_refused_and_never_echoes_the_user() {
     assert!(err.to_lowercase().contains("password") && !err.contains("example.invalid"), "{err}");
     assert!(s.sources.source.is_empty());
 }
+
+#[test]
+fn a_news_feed_source_is_saved_with_the_rss_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(InMemoryStore::default());
+    let today = date(2026, 12, 21);
+    let now = today.at(10, 7, 0, 0).to_zoned(tz()).unwrap().timestamp();
+    let mut s = State::real(today, now, tz(), dir.path().to_path_buf(), Box::new(store.clone()));
+    s.start_edit(None);
+    s.editor.as_mut().unwrap().rss = true;
+    s.edit_url = rune::TextEdit::new("https://example.invalid/feed.xml").secure();
+    assert_eq!(s.save_edit(), Ok(()));
+    assert_eq!(s.sources.source[0].kind, "rss");
+    assert_eq!(store.get(&s.sources.source[0].to_config().secret_key).as_deref(), Some("https://example.invalid/feed.xml"));
+}

@@ -63,6 +63,8 @@ pub struct Editor {
     pub error: Option<String>,
     /// A CalDAV account (address, user, password) instead of a calendar link.
     pub caldav: bool,
+    /// A news feed (RSS or Atom), shown as all-day entries.
+    pub rss: bool,
 }
 
 /// What the status line says.
@@ -136,9 +138,9 @@ impl State {
         self.editor = Some(match id.and_then(|id| self.sources.source.iter().find(|s| s.id == id)) {
             Some(src) => {
                 self.edit_name = TextEdit::new(src.name.clone());
-                Editor { id: Some(src.id.clone()), poll: PollChoice::from_minutes(src.poll_minutes), color: src.color.unwrap_or_else(|| palette_color(0)), error: None, caldav: src.kind == "caldav" }
+                Editor { id: Some(src.id.clone()), poll: PollChoice::from_minutes(src.poll_minutes), color: src.color.unwrap_or_else(|| palette_color(0)), error: None, caldav: src.kind == "caldav", rss: src.kind == "rss" }
             }
-            None => Editor { id: None, poll: PollChoice::Default, color: palette_color(self.sources.source.len()), error: None, caldav: false },
+            None => Editor { id: None, poll: PollChoice::Default, color: palette_color(self.sources.source.len()), error: None, caldav: false, rss: false },
         });
     }
 
@@ -197,7 +199,7 @@ impl State {
         }
         let id = ed.id.clone().unwrap_or_else(|| format!("s{}", Timestamp::now().as_millisecond()));
         let visible = self.sources.source.iter().find(|s| s.id == id).is_none_or(|s| s.visible);
-        let stored = StoredSource { id: id.clone(), name, kind: if ed.caldav { "caldav" } else { "ical" }.into(), poll_minutes: ed.poll.minutes(), enabled: true, visible, color: Some(ed.color) };
+        let stored = StoredSource { id: id.clone(), name, kind: if ed.caldav { "caldav" } else if ed.rss { "rss" } else { "ical" }.into(), poll_minutes: ed.poll.minutes(), enabled: true, visible, color: Some(ed.color) };
         let address = (!secret.is_empty()).then_some(secret.as_str());
         if let Some(m) = &self.manager {
             if ed.id.is_some() {

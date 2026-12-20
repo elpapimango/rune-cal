@@ -161,7 +161,7 @@ impl SourceManager {
                         st.status.last_ok = meta.last_ok.and_then(|s| Timestamp::from_second(s).ok());
                     }
                 } else if let Some((body, meta)) = cache.load(&st.cfg.id.0) {
-                    let parsed = parse_ics(&body);
+                    let parsed = parse_body(st.cfg.kind, &body);
                     st.raw = parsed.events;
                     st.feed_name = parsed.name;
                     st.status.last_ok = meta.last_ok.and_then(|s| Timestamp::from_second(s).ok());
@@ -379,7 +379,7 @@ fn run(shared: Arc<Shared>) {
                     s.meta.last_ok = Some(Timestamp::now().as_second());
                 }
                 Ok(Outcome::New { body, etag }) => {
-                    let parsed = parse_ics(&body);
+                    let parsed = parse_body(s.cfg.kind, &body);
                     s.raw = parsed.events;
                     s.feed_name = parsed.name;
                     s.meta = Meta { etag, last_ok: Some(Timestamp::now().as_second()) };
@@ -423,6 +423,10 @@ fn run(shared: Arc<Shared>) {
     }
 }
 
+fn parse_body(kind: SourceKind, body: &[u8]) -> crate::ical::ParsedCalendar {
+    if kind == SourceKind::Rss { crate::rss::parse_feed(body) } else { parse_ics(body) }
+}
+
 enum Outcome {
     Unchanged,
     /// Every calendar the account has now, with its events when they changed.
@@ -441,15 +445,18 @@ fn fetch_one(cfg: &SourceConfig, etag: Option<&str>, tags: &std::collections::Ha
         }
         return Ok(Outcome::CalDav(out));
     }
-    if cfg.kind != SourceKind::Ical {
-        return Err(FetchError::new("This kind of calendar is not supported yet"));
-    }
+
     let url = secrets.get(&cfg.secret_key).ok_or_else(|| FetchError::new("No address is saved for this calendar"))?;
     match fetch::fetch(&url, etag)? {
         Fetched::NotModified => Ok(Outcome::Unchanged),
         Fetched::Body { bytes, etag } => {
-            if !bytes.windows(15).any(|w| w.eq_ignore_ascii_case(b"BEGIN:VCALENDAR")) {
-                return Err(FetchError::new("The address did not return a calendar"));
+            let looks_right = if cfg.kind == SourceKind::Rss {
+                [&b"<rss"[..], b"<feed", b"<rdf:rdf"].iter().any(|m| bytes.windows(m.len()).any(|w| w.eq_ignore_ascii_case(m)))
+            } else {
+                bytes.windows(15).any(|w| w.eq_ignore_ascii_case(b"BEGIN:VCALENDAR"))
+            };
+            if !looks_right {
+                return Err(FetchError::new(if cfg.kind == SourceKind::Rss { "The address did not return an RSS or Atom feed" } else { "The address did not return a calendar" }));
             }
             Ok(Outcome::New { body: bytes, etag })
         }

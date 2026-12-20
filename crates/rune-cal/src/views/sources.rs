@@ -140,8 +140,8 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
     let mut c = col().key("edit-form").w_full().px(space::S3).pt(space::S2).pb(24.0).gap(space::S3);
     c = c.child(text(if adding { "Add a calendar" } else { "Edit calendar" }).font(type_::TITLE).color(t.text));
     if adding {
-        let kinds = [("edit-kind-link", "Calendar link", false), ("edit-kind-caldav", "CalDAV account", true)].into_iter().map(|(key, label, caldav)| {
-            let on = ed.caldav == caldav;
+        let kinds = [("edit-kind-link", "Calendar link", false, false), ("edit-kind-caldav", "CalDAV account", true, false), ("edit-kind-rss", "News feed", false, true)].into_iter().map(|(key, label, caldav, rss)| {
+            let on = ed.caldav == caldav && ed.rss == rss;
             el().key(key)
                 .role("button")
                 .label(label)
@@ -157,6 +157,7 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
                 .on_press(move |s: &mut State| {
                     if let Some(e) = &mut s.editor {
                         e.caldav = caldav;
+                        e.rss = rss;
                         e.error = None;
                     }
                 })
