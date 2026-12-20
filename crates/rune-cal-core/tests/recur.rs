@@ -157,3 +157,33 @@ fn expand_two_thousand_events_in_a_month_under_200ms() {
     assert!(!v.is_empty());
     assert!(took.as_millis() < 200, "took {took:?}");
 }
+
+#[test]
+fn hostile_rules_do_not_panic_or_hang() {
+    let rule = |r: &str| ics(&format!("BEGIN:VEVENT\nUID:h\nSUMMARY:H\nDTSTART:20261207T150000Z\nDTEND:20261207T160000Z\nRRULE:{r}\nEND:VEVENT\n"));
+    let long_list = vec!["MO"; 100_000].join(",");
+    for r in [
+        "FREQ=WEEKLY;BYDAY=a\u{e9}".to_string(),
+        "FREQ=WEEKLY;BYDAY=\u{e9}".to_string(),
+        "FREQ=WEEKLY;BYDAY=\u{1f600}\u{1f600}".to_string(),
+        format!("FREQ=WEEKLY;BYDAY={long_list}"),
+        format!("FREQ=MONTHLY;BYMONTHDAY={}", vec!["1"; 100_000].join(",")),
+        "FREQ=DAILY;COUNT=99999999999".to_string(),
+        "FREQ=DAILY;INTERVAL=1;UNTIL=99991231T000000Z".to_string(),
+    ] {
+        let t = std::time::Instant::now();
+        let v = run(&rule(&r), "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z");
+        assert!(!v.is_empty(), "{r:.40}");
+        assert!(t.elapsed().as_secs() < 5, "{r:.40} took {:?}", t.elapsed());
+    }
+}
+
+#[test]
+fn a_series_that_began_centuries_ago_is_still_found_in_the_window() {
+    let raw = ics("BEGIN:VEVENT\nUID:old\nSUMMARY:Old\nDTSTART:05000101T100000Z\nDTEND:05000101T110000Z\nRRULE:FREQ=DAILY\nEND:VEVENT\n");
+    let v = run(&raw, "2026-12-01T00:00:00Z", "2026-12-04T00:00:00Z");
+    assert_eq!(starts(&v), ["2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z", "2026-12-03T10:00:00Z"]);
+    let raw = ics("BEGIN:VEVENT\nUID:old\nSUMMARY:Old\nDTSTART:19900108T100000Z\nDTEND:19900108T110000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO\nEND:VEVENT\n");
+    let v = run(&raw, "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z");
+    assert!(!v.is_empty() && v.len() <= 3);
+}

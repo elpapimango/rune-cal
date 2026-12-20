@@ -96,7 +96,10 @@ fn parse_rule(s: &str) -> Option<Rule> {
             "BYDAY" => {
                 for d in v.split(',') {
                     let d = d.trim().to_ascii_uppercase();
-                    let (num, name) = d.split_at(d.len().checked_sub(2)?);
+                    if !d.is_ascii() || d.len() < 2 {
+                        return None;
+                    }
+                    let (num, name) = d.split_at(d.len() - 2);
                     let ord = if num.is_empty() { None } else { Some(num.parse::<i32>().ok().filter(|n| *n != 0)?) };
                     r.byday.push((ord, weekday(name)?));
                 }
@@ -109,6 +112,10 @@ fn parse_rule(s: &str) -> Option<Rule> {
         }
     }
     r.freq = freq?;
+    // A list longer than any real rule needs is a hostile or broken one.
+    if r.byday.len() > 70 || r.bymonthday.len() > 31 || r.bymonth.len() > 12 || r.bysetpos.len() > 31 {
+        return None;
+    }
     if r.freq == Freq::Yearly && !r.byday.is_empty() && r.bymonth.is_empty() {
         return None;
     }
@@ -194,13 +201,25 @@ fn period_dates(r: &Rule, d0: Date, k: i64) -> Option<Vec<Date>> {
     Some(v)
 }
 
+/// The first period worth generating when only occurrences from `from_date` on matter.
+fn first_period(r: &Rule, d0: Date, from_date: Date, span: SignedDuration) -> i64 {
+    let elapsed = match r.freq {
+        Freq::Daily => i64::from(from_date.since(d0).map_or(0, |s| s.get_days())),
+        Freq::Weekly => i64::from(week_start(from_date, r.wkst).since(week_start(d0, r.wkst)).map_or(0, |s| s.get_days())) / 7,
+        Freq::Monthly => (i64::from(from_date.year()) - i64::from(d0.year())) * 12 + i64::from(from_date.month()) - i64::from(d0.month()),
+        Freq::Yearly => i64::from(from_date.year()) - i64::from(d0.year()),
+    };
+    let margin = 2 + span.as_secs() / 86400;
+    ((elapsed / r.interval) - margin).max(0)
+}
+
 struct Occurrence {
     start: EventTime,
     end: EventTime,
 }
 
 /// Occurrences of one series that start before `to_limit`, in order.
-fn occurrences(raw: &RawEvent, to_limit: Timestamp, tz_for_dates: &TimeZone) -> Vec<Occurrence> {
+fn occurrences(raw: &RawEvent, from: Timestamp, to_limit: Timestamp, tz_for_dates: &TimeZone) -> Vec<Occurrence> {
     let rule = raw.rrule.as_deref().and_then(parse_rule);
     let first = Occurrence { start: raw.start, end: raw.end };
     let Some(rule) = rule else { return vec![first] };
@@ -221,7 +240,11 @@ fn occurrences(raw: &RawEvent, to_limit: Timestamp, tz_for_dates: &TimeZone) -> 
     let _ = tz_for_dates;
     let mut out = Vec::new();
     let mut n = 0usize;
-    for k in 0..MAX_PERIODS as i64 {
+    // Without COUNT nothing depends on the occurrences before the window, so start a few
+    // periods before it instead of at DTSTART (a series from years ago would otherwise run out
+    // of periods before reaching today).
+    let k0 = if rule.count.is_some() { 0 } else { first_period(&rule, d0, from.to_zoned(zone.clone()).date(), span) };
+    for k in k0..k0 + MAX_PERIODS as i64 {
         let Some(dates) = period_dates(&rule, d0, k) else { break };
         if dates.is_empty() && k > 0 && out.is_empty() && k > 1200 {
             break; // a rule that never matches
@@ -313,7 +336,7 @@ pub fn expand_in(raw: &[RawEvent], from: Timestamp, to: Timestamp, cal: &Calenda
             continue;
         }
         let mine = overrides.get(r.uid.as_str());
-        for occ in occurrences(r, to, tz) {
+        for occ in occurrences(r, from, to, tz) {
             if r.exdates.contains(&occ.start) || mine.is_some_and(|o| o.iter().any(|x| x.recurrence_id == Some(occ.start))) {
                 continue;
             }
