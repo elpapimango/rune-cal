@@ -67,6 +67,7 @@ struct SourceState {
     status: SourceStatus,
     meta: Meta,
     visible: bool,
+    color: Option<u32>,
     next_due: Option<Instant>,
     forced: bool,
 }
@@ -78,12 +79,19 @@ struct Inner {
 }
 
 struct Shared {
+    secrets: Arc<dyn SecretStore>,
+    cache: Arc<Cache>,
     inner: Mutex<Inner>,
     wake: Condvar,
 }
 
 pub struct SourceManager {
     shared: Arc<Shared>,
+}
+
+/// The colour a new source gets: the palette entry for its position.
+pub fn palette_color(n: usize) -> u32 {
+    PALETTE[n % PALETTE.len()]
 }
 
 impl Drop for SourceManager {
@@ -98,7 +106,8 @@ impl Drop for SourceManager {
 impl SourceManager {
     /// Loads whatever is cached (so events show at once) and starts the background thread.
     pub fn new(cfg: Vec<SourceConfig>, secrets: Box<dyn SecretStore>, dir: std::path::PathBuf, default_poll: Option<Duration>) -> Self {
-        let cache = Cache::new(dir);
+        let cache = Arc::new(Cache::new(dir));
+        let secrets: Arc<dyn SecretStore> = Arc::from(secrets);
         let now = Instant::now();
         let sources = cfg
             .into_iter()
@@ -111,6 +120,7 @@ impl SourceManager {
                     status: SourceStatus::default(),
                     meta: Meta::default(),
                     visible: true,
+                    color: None,
                     forced: false,
                 };
                 if let Some((body, meta)) = cache.load(&st.cfg.id.0) {
@@ -123,9 +133,9 @@ impl SourceManager {
                 st
             })
             .collect();
-        let shared = Arc::new(Shared { inner: Mutex::new(Inner { sources, default_poll, shutdown: false }), wake: Condvar::new() });
+        let shared = Arc::new(Shared { secrets, cache: cache.clone(), inner: Mutex::new(Inner { sources, default_poll, shutdown: false }), wake: Condvar::new() });
         let worker = shared.clone();
-        std::thread::Builder::new().name("rune-cal-sync".into()).spawn(move || run(worker, secrets, cache)).ok();
+        std::thread::Builder::new().name("rune-cal-sync".into()).spawn(move || run(worker)).ok();
         SourceManager { shared }
     }
 
@@ -148,6 +158,64 @@ impl SourceManager {
             }
         }
         self.shared.wake.notify_all();
+    }
+
+    /// Adds a source and fetches it at once. `address` goes to the secret store, never to a file.
+    pub fn add_source(&self, cfg: SourceConfig, address: &str) {
+        let _ = self.shared.secrets.set(&cfg.secret_key, address);
+        if let Ok(mut i) = self.shared.inner.lock() {
+            let due = effective_interval(cfg.poll, i.default_poll).map(|_| Instant::now());
+            i.sources.retain(|s| s.cfg.id != cfg.id);
+            i.sources.push(SourceState { cfg, raw: Vec::new(), feed_name: None, status: SourceStatus::default(), meta: Meta::default(), visible: true, color: None, next_due: due, forced: true });
+        }
+        self.shared.wake.notify_all();
+    }
+
+    /// Changes a source's settings; a new `address` replaces the saved one, `None` keeps it.
+    pub fn update_source(&self, cfg: SourceConfig, address: Option<&str>) {
+        if let Some(a) = address {
+            let _ = self.shared.secrets.set(&cfg.secret_key, a);
+        }
+        if let Ok(mut i) = self.shared.inner.lock() {
+            let default_poll = i.default_poll;
+            if let Some(s) = i.sources.iter_mut().find(|s| s.cfg.id == cfg.id) {
+                s.next_due = effective_interval(cfg.poll, default_poll).map(|_| Instant::now());
+                s.forced = address.is_some();
+                if address.is_some() {
+                    s.meta.etag = None;
+                }
+                s.cfg = cfg;
+            }
+        }
+        self.shared.wake.notify_all();
+    }
+
+    /// Forgets a source: its address, its cached feed and its events.
+    pub fn remove_source(&self, id: &SourceId) {
+        let removed = self.shared.inner.lock().ok().and_then(|mut i| {
+            let pos = i.sources.iter().position(|s| &s.cfg.id == id)?;
+            Some(i.sources.remove(pos))
+        });
+        if let Some(s) = removed {
+            let _ = self.shared.secrets.delete(&s.cfg.secret_key);
+        }
+        self.shared.cache.remove(&id.0);
+    }
+
+    pub fn set_color(&self, id: &SourceId, color: u32) {
+        if let Ok(mut i) = self.shared.inner.lock() {
+            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
+                s.color = Some(color);
+            }
+        }
+    }
+
+    pub fn set_name(&self, id: &SourceId, name: &str) {
+        if let Ok(mut i) = self.shared.inner.lock() {
+            if let Some(s) = i.sources.iter_mut().find(|s| &s.cfg.id == id) {
+                s.cfg.name = name.to_string();
+            }
+        }
     }
 
     /// Shows or hides a calendar. A hidden one stays listed (so it can be switched back on) but
@@ -186,7 +254,7 @@ impl EventProvider for ManagerProvider {
                 id: CalendarId(s.cfg.id.0.clone()),
                 source: s.cfg.id.clone(),
                 name: if s.cfg.name.is_empty() { s.feed_name.clone().unwrap_or_else(|| "Calendar".into()) } else { s.cfg.name.clone() },
-                color: PALETTE[n % PALETTE.len()],
+                color: s.color.unwrap_or_else(|| palette_color(n)),
                 visible: s.visible,
             })
             .collect()
@@ -209,27 +277,26 @@ impl EventProvider for ManagerProvider {
     }
 }
 
-fn run(shared: Arc<Shared>, secrets: Box<dyn SecretStore>, cache: Cache) {
+fn run(shared: Arc<Shared>) {
     loop {
         // Pick what is due, or sleep until something is.
-        let due: Vec<usize> = {
+        let due: Vec<SourceId> = {
             let mut i = shared.inner.lock().unwrap_or_else(|e| e.into_inner());
             loop {
                 if i.shutdown {
                     return;
                 }
                 let now = Instant::now();
-                let due: Vec<usize> = i
+                let due: Vec<SourceId> = i
                     .sources
                     .iter()
-                    .enumerate()
-                    .filter(|(_, s)| s.cfg.enabled && (s.forced || s.next_due.is_some_and(|d| d <= now)))
-                    .map(|(n, _)| n)
+                    .filter(|s| s.cfg.enabled && (s.forced || s.next_due.is_some_and(|d| d <= now)))
+                    .map(|s| s.cfg.id.clone())
                     .collect();
                 if !due.is_empty() {
-                    for &n in &due {
-                        i.sources[n].forced = false;
-                        i.sources[n].status.refreshing = true;
+                    for s in i.sources.iter_mut().filter(|s| due.contains(&s.cfg.id)) {
+                        s.forced = false;
+                        s.status.refreshing = true;
                     }
                     break due;
                 }
@@ -240,15 +307,19 @@ fn run(shared: Arc<Shared>, secrets: Box<dyn SecretStore>, cache: Cache) {
                 };
             }
         };
-        for n in due {
+        for id in due {
+            // Sources can be added or removed while a fetch is under way, so they are found by id.
             let (cfg, etag) = {
                 let i = shared.inner.lock().unwrap_or_else(|e| e.into_inner());
-                (i.sources[n].cfg.clone(), i.sources[n].meta.etag.clone())
+                match i.sources.iter().find(|s| s.cfg.id == id) {
+                    Some(s) => (s.cfg.clone(), s.meta.etag.clone()),
+                    None => continue,
+                }
             };
-            let result = fetch_one(&cfg, etag.as_deref(), secrets.as_ref());
+            let result = fetch_one(&cfg, etag.as_deref(), shared.secrets.as_ref());
             let mut i = shared.inner.lock().unwrap_or_else(|e| e.into_inner());
             let default_poll = i.default_poll;
-            let s = &mut i.sources[n];
+            let Some(s) = i.sources.iter_mut().find(|s| s.cfg.id == id) else { continue };
             s.status.refreshing = false;
             match result {
                 Ok(Outcome::Unchanged) => {
@@ -265,7 +336,7 @@ fn run(shared: Arc<Shared>, secrets: Box<dyn SecretStore>, cache: Cache) {
                     s.status.last_ok = Some(Timestamp::now());
                     s.status.last_error = None;
                     s.status.consecutive_failures = 0;
-                    let _ = cache.store(&s.cfg.id.0, &body, &s.meta);
+                    let _ = shared.cache.store(&s.cfg.id.0, &body, &s.meta);
                 }
                 Err(e) => {
                     s.status.last_error = Some(e.to_string());

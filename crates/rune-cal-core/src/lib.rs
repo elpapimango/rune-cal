@@ -8,6 +8,7 @@ pub mod query;
 pub mod recur;
 pub mod secrets;
 pub mod settings;
+pub mod sources;
 pub mod sync;
 pub mod tz;
 

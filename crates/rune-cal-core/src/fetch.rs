@@ -36,15 +36,16 @@ pub fn normalize_url(raw: &str) -> Result<String, FetchError> {
     if lower.starts_with("webcal://") {
         return Ok(format!("https://{}", &raw["webcal://".len()..]));
     }
+    // The scheme is rewritten in lowercase so every later check can compare it plainly.
     if lower.starts_with("https://") {
-        return Ok(raw.to_string());
+        return Ok(format!("https://{}", &raw["https://".len()..]));
     }
     if let Some(rest) = lower.strip_prefix("http://") {
         let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
         let host = authority.rsplit('@').next().unwrap_or("");
         let host = host.rsplit_once(':').map_or(host, |(h, _)| h);
         if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
-            return Ok(raw.to_string());
+            return Ok(format!("http://{}", &raw["http://".len()..]));
         }
         return Err(FetchError::new("The address must start with https:// (or webcal://)"));
     }

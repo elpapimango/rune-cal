@@ -290,3 +290,12 @@ fn redirects_to_local_addresses_are_followed_a_few_times_then_give_up() {
     }
     assert!(fetch(&format!("http://127.0.0.1:{port}/loop"), None).is_err(), "a redirect loop ends");
 }
+
+#[test]
+fn addresses_are_normalized_to_a_lowercase_scheme() {
+    use rune_cal_core::fetch::normalize_url;
+    assert_eq!(normalize_url("HTTPS://Example.com/A").unwrap(), "https://Example.com/A");
+    assert_eq!(normalize_url("WebCal://example.com/a.ics").unwrap(), "https://example.com/a.ics");
+    assert_eq!(normalize_url("HTTP://localhost:8080/x").unwrap(), "http://localhost:8080/x");
+    assert!(normalize_url("HtTp://example.com/x").is_err());
+}

@@ -44,6 +44,10 @@ impl Cache {
         write_atomic(&dir.join("feed.ics"), body)
     }
 
+    pub fn remove(&self, id: &str) {
+        let _ = std::fs::remove_dir_all(self.dir(id));
+    }
+
     /// The cached body, and its metadata (defaults when that file is missing or damaged).
     pub fn load(&self, id: &str) -> Option<(Vec<u8>, Meta)> {
         let dir = self.dir(id);

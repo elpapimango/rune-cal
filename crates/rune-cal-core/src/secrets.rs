@@ -10,6 +10,18 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, key: &str) -> io::Result<()>;
 }
 
+impl<T: SecretStore + ?Sized> SecretStore for std::sync::Arc<T> {
+    fn get(&self, key: &str) -> Option<String> {
+        (**self).get(key)
+    }
+    fn set(&self, key: &str, value: &str) -> io::Result<()> {
+        (**self).set(key, value)
+    }
+    fn delete(&self, key: &str) -> io::Result<()> {
+        (**self).delete(key)
+    }
+}
+
 /// For tests, and as the fallback where there is no credential store.
 #[derive(Default)]
 pub struct InMemoryStore {
