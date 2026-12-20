@@ -94,6 +94,8 @@ pub struct State {
     pub edit_url: TextEdit,
     /// What the status line showed last, so a change redraws.
     pub status_fp: u64,
+    /// The search box; a non-blank search replaces the day with its results.
+    pub search: TextEdit,
     /// Scroll the Day timeline to the current time (or the first event) on the next poll.
     pub scroll_pending: bool,
     /// Where the Day timeline is scrolled to, and how tall its viewport is (reported by Rune).
@@ -135,6 +137,7 @@ impl State {
             edit_name: TextEdit::new(""),
             edit_url: TextEdit::default().secure(),
             status_fp: 0,
+            search: TextEdit::new(""),
             tz,
             scroll_pending: true,
             scroll_y: 0.0,
@@ -196,6 +199,10 @@ impl State {
     pub fn escape(&mut self) -> bool {
         if self.editor.is_some() {
             self.cancel_edit();
+            return false;
+        }
+        if !self.search.text.is_empty() {
+            self.search = TextEdit::new("");
             return false;
         }
         if self.sources_open {
@@ -293,6 +300,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         return chrome::frame(views::settings::settings_view(s, &t), &cs);
     }
     let body = match s.view {
+        _ if views::search_results::active(s) => views::search_results::search_results(s, &t),
         ViewKind::Day => views::day::day_view(s, &t),
         ViewKind::Agenda => views::agenda::agenda_view(s, &t),
     };

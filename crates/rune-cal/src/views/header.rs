@@ -1,7 +1,7 @@
 //! Search box, date title, Today button and the view menu.
 
 use rune::tok::{radius, space, type_};
-use rune::{Color, El, TextStyle, col, el, row, text};
+use rune::{Color, El, TextStyle, col, el, row, text, text_input};
 
 use crate::fmt;
 use crate::theme::Tokens;
@@ -16,7 +16,14 @@ pub fn header(s: &State, t: &Tokens) -> El {
         .center_y()
         .radius(18.0)
         .border(1.0, t.border)
-        .child(text("Search for a calendar event").font(type_::BODY).color(t.muted));
+        .child(
+            text_input(&s.search, type_::BODY)
+                .key("search-input")
+                .single_line()
+                .grow(1.0)
+                .min_w(0.0)
+                .on_edit(|s: &mut State| &mut s.search),
+        );
     let date_title = row()
         .key("date-title")
         .role("button")
