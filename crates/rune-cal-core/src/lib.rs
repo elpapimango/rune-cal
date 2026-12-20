@@ -7,5 +7,6 @@ pub mod tz;
 
 #[cfg(feature = "fake")]
 pub mod fake;
+pub mod ical;
 pub mod layout;
 pub mod weeks;
