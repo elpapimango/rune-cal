@@ -14,7 +14,9 @@ fn window_options() -> WindowOptions {
         if let Some(work) = win::work_area() {
             let k = win::scale();
             let size = ((420.0 * k) as i32, (720.0 * k) as i32);
-            let (x, y, w, h) = place(work, win::cursor(), size, (12.0 * k) as i32);
+            // Prefer the taskbar button's own position; the pointer only if it is on the taskbar.
+            let anchor = win::taskbar_icon().map(|r| ((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or_else(win::cursor);
+            let (x, y, w, h) = place(work, anchor, size, (12.0 * k) as i32);
             return base.position((x, y)).physical_size((w as u32, h as u32));
         }
     }
@@ -22,6 +24,12 @@ fn window_options() -> WindowOptions {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args().any(|a| a == "--print-taskbar-icon") {
+        rune_cal::placement::win::make_dpi_aware();
+        println!("{:?}", rune_cal::placement::win::taskbar_icon());
+        return;
+    }
     let spec = AppSpec {
         poll: Some(poll),
         on_key: Some(on_key),

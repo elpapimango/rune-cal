@@ -23,6 +23,12 @@ pub fn place(work: Rect, cursor: Option<(i32, i32)>, size: (i32, i32), margin: i
     (x, y, w, h)
 }
 
+/// Whether a taskbar button (as Windows' UI Automation names it) is this app's.
+pub fn is_our_taskbar_button(name: &str, automation_id: &str) -> bool {
+    let (n, id) = (name.to_lowercase(), automation_id.to_lowercase());
+    n.starts_with("rune-cal") || id.contains("runecal") || id.contains("rune-cal")
+}
+
 #[cfg(windows)]
 pub mod win {
     use super::Rect;
@@ -41,6 +47,37 @@ pub mod win {
         let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut r as *mut RECT).cast(), 0) };
         (ok != 0).then_some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+
+    /// The bounding box of this app's button on the taskbar, found through UI Automation, so the
+    /// window can open above it without anyone moving the mouse. `None` when there is no such
+    /// button (an unpinned app that is not running yet) or Windows will not say.
+    pub fn taskbar_icon() -> Option<Rect> {
+        use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx};
+        use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Descendants};
+        use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+        use windows::core::w;
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+            let all = ui.CreateTrueCondition().ok()?;
+            for class in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
+                let Ok(hwnd) = FindWindowW(class, None) else { continue };
+                let Ok(root) = ui.ElementFromHandle(hwnd) else { continue };
+                let Ok(found) = root.FindAll(TreeScope_Descendants, &all) else { continue };
+                for i in 0..found.Length().unwrap_or(0) {
+                    let Ok(el) = found.GetElement(i) else { continue };
+                    let name = el.CurrentName().map(|s| s.to_string()).unwrap_or_default();
+                    let id = el.CurrentAutomationId().map(|s| s.to_string()).unwrap_or_default();
+                    if super::is_our_taskbar_button(&name, &id) && let Ok(r) = el.CurrentBoundingRectangle() {
+                        if r.right > r.left && r.bottom > r.top {
+                            return Some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+                        }
+                    }
+                }
+            }
+            None
+        }
     }
 
     pub fn cursor() -> Option<(i32, i32)> {

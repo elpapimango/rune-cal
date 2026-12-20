@@ -37,3 +37,14 @@ fn a_window_taller_than_the_work_area_is_shortened() {
     assert_eq!(h, 600 - 24);
     assert_eq!(y, 12);
 }
+
+use rune_cal::placement::is_our_taskbar_button;
+
+#[test]
+fn recognises_our_taskbar_button_by_name_or_automation_id() {
+    assert!(is_our_taskbar_button("rune-cal - 1 running window", ""));
+    assert!(is_our_taskbar_button("rune-cal", ""));
+    assert!(is_our_taskbar_button("", "Appid: dev.runecal.app"));
+    assert!(!is_our_taskbar_button("Microsoft Edge - 3 running windows", "Appid: MSEdge"));
+    assert!(!is_our_taskbar_button("File Explorer", ""));
+}
