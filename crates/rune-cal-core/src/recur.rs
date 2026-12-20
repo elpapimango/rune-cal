@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use jiff::civil::{Date, DateTime, Time, Weekday};
 use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp, ToSpan};
+use jiff::{SignedDuration, Span, Timestamp, ToSpan};
 
 use crate::ical::RawEvent;
 use crate::model::{CalendarId, Event, EventId, EventTime};
@@ -159,16 +159,16 @@ fn week_start(d: Date, wkst: Weekday) -> Date {
 fn period_dates(r: &Rule, d0: Date, k: i64) -> Option<Vec<Date>> {
     let step = k.checked_mul(r.interval)?;
     let mut v: Vec<Date> = match r.freq {
-        Freq::Daily => vec![d0.checked_add(step.days()).ok()?],
+        Freq::Daily => vec![d0.checked_add(Span::new().try_days(step).ok()?).ok()?],
         Freq::Weekly => {
-            let ws = week_start(d0, r.wkst).checked_add((step * 7).days()).ok()?;
+            let ws = week_start(d0, r.wkst).checked_add(Span::new().try_days(step.checked_mul(7)?).ok()?).ok()?;
             let wds: Vec<Weekday> = if r.byday.is_empty() { vec![d0.weekday()] } else { r.byday.iter().map(|b| b.1).collect() };
             wds.into_iter()
                 .filter_map(|wd| ws.checked_add(((wd.to_monday_zero_offset() - r.wkst.to_monday_zero_offset()).rem_euclid(7) as i64).days()).ok())
                 .collect()
         }
         Freq::Monthly => {
-            let first = d0.first_of_month().checked_add(step.months()).ok()?;
+            let first = d0.first_of_month().checked_add(Span::new().try_months(step).ok()?).ok()?;
             month_days(first.year(), first.month(), r, d0.day())
         }
         Freq::Yearly => {
@@ -209,7 +209,7 @@ fn first_period(r: &Rule, d0: Date, from_date: Date, span: SignedDuration) -> i6
         Freq::Monthly => (i64::from(from_date.year()) - i64::from(d0.year())) * 12 + i64::from(from_date.month()) - i64::from(d0.month()),
         Freq::Yearly => i64::from(from_date.year()) - i64::from(d0.year()),
     };
-    let margin = 2 + span.as_secs() / 86400;
+    let margin = 2 + span.as_secs().max(0) / 86400;
     ((elapsed / r.interval) - margin).max(0)
 }
 
@@ -228,10 +228,10 @@ fn occurrences(raw: &RawEvent, from: Timestamp, to_limit: Timestamp, tz_for_date
     let (d0, time0, span): (Date, Time, SignedDuration) = match (raw.start, raw.end) {
         (EventTime::Timed(s), EventTime::Timed(e)) => {
             let z = s.to_zoned(zone.clone());
-            (z.date(), z.time(), SignedDuration::from_secs(e.as_second() - s.as_second()))
+            (z.date(), z.time(), SignedDuration::from_secs((e.as_second() - s.as_second()).max(0)))
         }
         (EventTime::AllDay(s), EventTime::AllDay(e)) => {
-            let days = (e.since(s).map(|sp| sp.get_days()).unwrap_or(1)).max(1) as i64;
+            let days = i64::from(e.since(s).map(|sp| sp.get_days()).unwrap_or(1)).clamp(1, 3660);
             (s, Time::midnight(), SignedDuration::from_secs(days * 86400))
         }
         _ => return vec![first],
@@ -244,10 +244,16 @@ fn occurrences(raw: &RawEvent, from: Timestamp, to_limit: Timestamp, tz_for_date
     // periods before it instead of at DTSTART (a series from years ago would otherwise run out
     // of periods before reaching today).
     let k0 = if rule.count.is_some() { 0 } else { first_period(&rule, d0, from.to_zoned(zone.clone()).date(), span) };
+    let mut empty_run = 0usize;
     for k in k0..k0 + MAX_PERIODS as i64 {
         let Some(dates) = period_dates(&rule, d0, k) else { break };
-        if dates.is_empty() && k > 0 && out.is_empty() && k > 1200 {
-            break; // a rule that never matches
+        if dates.is_empty() {
+            empty_run += 1;
+            if empty_run > 1200 {
+                break; // a rule that never matches
+            }
+        } else {
+            empty_run = 0;
         }
         for d in dates {
             if d < d0 {

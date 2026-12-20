@@ -187,3 +187,26 @@ fn a_series_that_began_centuries_ago_is_still_found_in_the_window() {
     let v = run(&raw, "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z");
     assert!(!v.is_empty() && v.len() <= 3);
 }
+
+#[test]
+fn an_end_before_the_start_neither_panics_nor_hides_occurrences() {
+    let raw = ics("BEGIN:VEVENT\nUID:neg\nSUMMARY:Backwards\nDTSTART:20261207T150000Z\nDTEND:20261107T140000Z\nRRULE:FREQ=DAILY\nEND:VEVENT\n");
+    let v = run(&raw, "2026-12-08T00:00:00Z", "2026-12-11T00:00:00Z");
+    assert_eq!(starts(&v), ["2026-12-08T15:00:00Z", "2026-12-09T15:00:00Z", "2026-12-10T15:00:00Z"]);
+}
+
+#[test]
+fn huge_intervals_from_ancient_starts_do_not_panic() {
+    for rule in ["FREQ=DAILY;INTERVAL=1000", "FREQ=WEEKLY;INTERVAL=1000", "FREQ=MONTHLY;INTERVAL=1000", "FREQ=YEARLY;INTERVAL=1000"] {
+        let raw = ics(&format!("BEGIN:VEVENT\nUID:far\nSUMMARY:Far\nDTSTART:00010102T100000Z\nDTEND:00010102T110000Z\nRRULE:{rule}\nEND:VEVENT\n"));
+        let _ = run(&raw, "2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z");
+    }
+}
+
+#[test]
+fn a_sparse_rule_far_from_its_start_is_still_found() {
+    // Feb 29 exists only in leap years; the window is 1600 years after the start.
+    let raw = ics("BEGIN:VEVENT\nUID:leap\nSUMMARY:Leap\nDTSTART:04000229T100000Z\nDTEND:04000229T110000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29\nEND:VEVENT\n");
+    let v = run(&raw, "2028-01-01T00:00:00Z", "2029-01-01T00:00:00Z");
+    assert_eq!(starts(&v), ["2028-02-29T10:00:00Z"]);
+}

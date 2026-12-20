@@ -1,9 +1,13 @@
 //! rune-cal-core: calendar data, sources, recurrence, reminders. No UI dependency.
 
+pub mod cache;
+pub mod fetch;
 pub mod model;
 pub mod provider;
 pub mod recur;
+pub mod secrets;
 pub mod settings;
+pub mod sync;
 pub mod tz;
 
 #[cfg(feature = "fake")]
