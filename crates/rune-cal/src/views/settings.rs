@@ -3,7 +3,8 @@
 
 use rune::tok::{radius, space, type_};
 use rune::{Color, El, ScrollSpec, col, el, row, text};
-use rune_cal_core::settings::{CloseAction, FocusLoss, ReminderMode, Settings, ThemeChoice};
+use rune_cal_core::settings::{CloseAction, ColorBy, FocusLoss, ProxyMode, ReminderMode, Settings, ThemeChoice};
+use rune_cal_core::model::Busy;
 use rune_cal_core::weeks::{FirstDay, default_numbering};
 use std::time::Duration;
 
@@ -60,6 +61,17 @@ fn switch_row(t: &Tokens, key: &'static str, title: &'static str, hint: &'static
         .child(track)
 }
 
+/// What the status colours mean.
+fn legend(t: &Tokens, by: ColorBy) -> El {
+    if by != ColorBy::Status {
+        return el();
+    }
+    let entry = |b: Busy, name: &'static str| {
+        row().gap(4.0).center_y().child(el().size(10.0, 10.0).radius(3.0).fill(Color::srgb(crate::status_color(b)))).child(text(name).font(type_::LABEL).color(t.muted))
+    };
+    row().w_full().gap(space::S3).child(entry(Busy::Busy, "Busy")).child(entry(Busy::Tentative, "Tentative")).child(entry(Busy::Free, "Free")).child(entry(Busy::OutOfOffice, "Away"))
+}
+
 fn card(t: &Tokens, heading: &'static str, children: Vec<El>) -> El {
     col()
         .w_full()
@@ -107,7 +119,16 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     segment(t, "set-theme-light", "Light", a.theme == ThemeChoice::Light, |a| a.theme = ThemeChoice::Light),
                     segment(t, "set-theme-dark", "Dark", a.theme == ThemeChoice::Dark, |a| a.theme = ThemeChoice::Dark),
                 ],
-            )],
+            ),
+            segmented(
+                t,
+                "Colour items by",
+                vec![
+                    segment(t, "set-color-status", "Status", a.color_by == ColorBy::Status, |a| a.color_by = ColorBy::Status),
+                    segment(t, "set-color-calendar", "Calendar", a.color_by == ColorBy::Calendar, |a| a.color_by = ColorBy::Calendar),
+                ],
+            ),
+            legend(t, a.color_by)],
         ))
         .child(card(
             t,
@@ -149,6 +170,14 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     .child(text("Manage calendars  >").font(type_::BODY).color(t.text).a11y_hidden()),
                 segmented(
                     t,
+                    "Proxy",
+                    vec![
+                        segment(t, "set-proxy-system", "As Windows is set", a.proxy == ProxyMode::System, |a| a.proxy = ProxyMode::System),
+                        segment(t, "set-proxy-none", "No proxy", a.proxy == ProxyMode::None, |a| a.proxy = ProxyMode::None),
+                    ],
+                ),
+                segmented(
+                    t,
                     "Check for changes every",
                     vec![
                         poll("set-poll-manual", "Never", 0, |a| a.poll_default = None),
@@ -170,6 +199,7 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     vec![
                         segment(t, "set-focus-stay", "Stay open", a.focus_loss == FocusLoss::Stay, |a| a.focus_loss = FocusLoss::Stay),
                         segment(t, "set-focus-minimize", "Minimize", a.focus_loss == FocusLoss::Minimize, |a| a.focus_loss = FocusLoss::Minimize),
+                        segment(t, "set-focus-close", "Close to tray", a.focus_loss == FocusLoss::Close, |a| a.focus_loss = FocusLoss::Close),
                     ],
                 ),
                 switch_row(t, "set-teams-zoom", "Open Teams and Zoom in their apps", "Off opens meeting links in the browser", a.open_teams_zoom_in_app, |a| {
@@ -256,5 +286,5 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
         .w_full()
         .h_full()
         .child(row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Settings").font(type_::TITLE).color(t.text)))
-        .child(el().w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false }).child(list))
+        .child(col().key("settings-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(list))
 }

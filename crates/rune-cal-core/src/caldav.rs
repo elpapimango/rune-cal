@@ -122,16 +122,7 @@ impl Client {
     fn new(acct: &CalDavAccount) -> Result<(Client, String), FetchError> {
         let url = normalize_url(&acct.url)?;
         let (origin, path) = Origin::of(&url).ok_or_else(|| FetchError::new("The address is not a web address"))?;
-        let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build();
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .tls_config(tls)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .allow_non_standard_methods(true)
-            .timeout_global(Some(Duration::from_secs(120)))
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .build()
-            .into();
+        let agent = crate::net::agent(&url, Duration::from_secs(120), true);
         let auth = format!("Basic {}", base64(format!("{}:{}", acct.user, acct.password).as_bytes()));
         Ok((Client { agent, origin, auth }, path))
     }

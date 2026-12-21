@@ -47,3 +47,9 @@ fn a_hidden_window_is_placed_once_when_it_comes_back() {
     assert!(take_needs_place());
     assert!(!take_needs_place());
 }
+
+#[test]
+fn focus_loss_can_close_the_window_to_the_tray() {
+    assert_eq!(on_event(&ws(false, FocusLoss::Close, CloseAction::Minimize), Event::FocusLost), Action::Hide);
+    assert_eq!(on_event(&ws(true, FocusLoss::Close, CloseAction::Minimize), Event::FocusLost), Action::None, "pin keeps it open");
+}

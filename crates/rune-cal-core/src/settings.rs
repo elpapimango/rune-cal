@@ -22,6 +22,26 @@ pub enum ThemeChoice {
 pub enum FocusLoss {
     Stay,
     Minimize,
+    /// Hide the window altogether (no taskbar button); the app stays in the tray.
+    Close,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProxyMode {
+    /// What Windows is set to use (setup script, automatic detection or a manual proxy).
+    System,
+    /// Always connect directly.
+    None,
+}
+
+/// What gives an item its colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorBy {
+    /// Busy, tentative, free or out of office.
+    Status,
+    Calendar,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +94,8 @@ pub struct Settings {
     pub always_on_top: bool,
     pub reminder_rules: ReminderRules,
     pub reminder_mode: ReminderMode,
+    pub proxy: ProxyMode,
+    pub color_by: ColorBy,
 }
 
 impl Default for Settings {
@@ -95,6 +117,8 @@ impl Default for Settings {
             always_on_top: true,
             reminder_rules: ReminderRules::default(),
             reminder_mode: ReminderMode::Calendar,
+            proxy: ProxyMode::System,
+            color_by: ColorBy::Status,
         }
     }
 }
@@ -121,6 +145,8 @@ struct Raw {
     always_on_top: bool,
     reminder_rules: ReminderRules,
     reminder_mode: ReminderMode,
+    proxy: ProxyMode,
+    color_by: ColorBy,
 }
 
 impl Default for Raw {
@@ -148,6 +174,8 @@ impl From<&Settings> for Raw {
             always_on_top: s.always_on_top,
             reminder_rules: s.reminder_rules.clone(),
             reminder_mode: s.reminder_mode,
+            proxy: s.proxy,
+            color_by: s.color_by,
         }
     }
 }
@@ -174,6 +202,8 @@ impl From<Raw> for Settings {
             always_on_top: r.always_on_top,
             reminder_rules: r.reminder_rules,
             reminder_mode: r.reminder_mode,
+            proxy: r.proxy,
+            color_by: r.color_by,
         }
     }
 }

@@ -4,6 +4,7 @@ pub mod cache;
 pub mod caldav;
 pub mod fetch;
 pub mod model;
+pub mod net;
 pub mod provider;
 pub mod query;
 pub mod recur;

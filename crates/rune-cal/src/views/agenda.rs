@@ -33,7 +33,7 @@ pub fn agenda_view(s: &State, t: &Tokens) -> El {
 }
 
 fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
-    let base = Color::srgb(s.color_of(&e.calendar));
+    let base = Color::srgb(s.event_color(e));
     let bar = match e.busy {
         Busy::Free => el().w(5.0).h(40.0).radius(3.0).border(1.5, base),
         Busy::Tentative => el().w(5.0).h(40.0).radius(3.0).fill(base.alpha(0.4)),

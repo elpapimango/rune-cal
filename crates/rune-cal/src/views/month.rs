@@ -116,7 +116,7 @@ fn cell(s: &State, t: &Tokens, d: Date, month: i8, events: &[Event]) -> El {
     });
     c = c.child(row().w_full().justify_between().child(number));
     for e in events.iter().take(SHOWN) {
-        let color = Color::srgb(s.color_of(&e.calendar));
+        let color = Color::srgb(s.event_color(e));
         c = c.child(
             row()
                 .w_full()

@@ -52,6 +52,11 @@ fn initial_state() -> State {
     let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::WindowsCredentialStore);
     #[cfg(not(windows))]
     let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::InMemoryStore::default());
+    // Before the first fetch starts.
+    if let Some(p) = State::default_settings_path() {
+        let proxy = rune_cal_core::settings::Settings::load(&p).proxy;
+        rune_cal_core::net::set_use_system_proxy(proxy == rune_cal_core::settings::ProxyMode::System);
+    }
     let mut s = State::real(now.date(), now.timestamp(), now.time_zone().clone(), dir, secrets);
     s.settings_path = State::default_settings_path();
     #[cfg(windows)]
@@ -72,13 +77,19 @@ fn main() {
     // The release build is a windowed program (no console of its own); when run from a terminal
     // for `--snap` or `--print-taskbar-icon`, print into that terminal.
     #[cfg(windows)]
-    if std::env::args().any(|a| a == "--snap" || a == "--print-taskbar-icon") {
+    if std::env::args().any(|a| a == "--snap" || a == "--print-taskbar-icon" || a == "--print-proxy") {
         unsafe { windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS) };
     }
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--print-taskbar-icon") {
         rune_cal::placement::win::make_dpi_aware();
         println!("{:?}", rune_cal::placement::win::taskbar_icon());
+        return;
+    }
+    // Shows which proxy an address would go through (to sort out a company network).
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(w) = args.windows(2).find(|w| w[0] == "--print-proxy") {
+        println!("{}", rune_cal_core::net::proxy_for(&w[1]).unwrap_or_else(|| "direct (no proxy)".into()));
         return;
     }
     // One window only: a second launch brings the running one forward and exits.
@@ -132,6 +143,8 @@ fn main() {
         .titlebar(Titlebar::new(44.0).controls(false));
     let handle = app.handle();
     app.on_ready(move |_| {
+        let h = handle.clone();
+        rune_cal::window_state::set_hider(move || h.hide());
         install_tray(handle.clone());
         install_toast_clicks(handle.clone());
     })

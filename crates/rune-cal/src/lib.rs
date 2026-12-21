@@ -17,9 +17,9 @@ use jiff::{Timestamp, ToSpan};
 use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx, WindowBackdrop, col, el};
 use rune_cal_core::fake::FakeProvider;
 use rune_cal_core::layout::{RowSpec, anchored_scroll, day_minutes, zoom_in, zoom_out};
-use rune_cal_core::model::CalendarId;
+use rune_cal_core::model::{Busy, CalendarId, Event};
 use rune_cal_core::provider::EventProvider;
-use rune_cal_core::settings::{Settings, ThemeChoice};
+use rune_cal_core::settings::{ColorBy, FocusLoss, ProxyMode, Settings, ThemeChoice};
 use rune_cal_core::sources::SourcesFile;
 use rune_cal_core::sync::SourceManager;
 use rune_cal_core::weeks::{FirstDay, WeekNumbering, default_numbering};
@@ -60,6 +60,16 @@ pub struct ViewSettings {
 impl Default for ViewSettings {
     fn default() -> Self {
         Self { show_weekends: false, first_day: FirstDay::Sunday, numbering: default_numbering(FirstDay::Sunday), resolution_min: 30, day_start_hour: 7, day_end_hour: 19, all_day_hours: false }
+    }
+}
+
+/// The colour of each status, readable on both themes with white text on top.
+pub fn status_color(b: Busy) -> u32 {
+    match b {
+        Busy::Busy => 0x2F7AE5,
+        Busy::Tentative => 0xC27C0E,
+        Busy::Free => 0x2E8F57,
+        Busy::OutOfOffice => 0x8E5BD0,
     }
 }
 
@@ -189,6 +199,7 @@ impl State {
     pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
         let before = self.app.start_with_windows;
         let top_before = self.app.always_on_top;
+        let proxy_before = self.app.proxy;
         f(&mut self.app);
         #[cfg(windows)]
         if self.app.always_on_top != top_before {
@@ -203,6 +214,12 @@ impl State {
         }
         if let Some(m) = &self.manager {
             m.set_default_poll(self.app.poll_default);
+        }
+        if self.app.proxy != proxy_before {
+            rune_cal_core::net::set_use_system_proxy(self.app.proxy == ProxyMode::System);
+            if let Some(m) = &self.manager {
+                m.refresh_now();
+            }
         }
         self.apply_settings();
         self.save_settings();
@@ -253,6 +270,14 @@ impl State {
 
     pub fn color_of(&self, cal: &CalendarId) -> u32 {
         self.provider.calendars().iter().find(|c| &c.id == cal).map_or(0x888888, |c| c.color)
+    }
+
+    /// An item's colour: by its status or its calendar, as set.
+    pub fn event_color(&self, e: &Event) -> u32 {
+        match self.app.color_by {
+            ColorBy::Calendar => self.color_of(&e.calendar),
+            ColorBy::Status => status_color(e.busy),
+        }
     }
 
     /// `[midnight, next midnight)` of a local day.
@@ -450,7 +475,11 @@ pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bo
             // Win+1 or a taskbar click on a panel that just minimized itself for losing focus:
             // that press meant "close", so stay closed.
             if window_state::just_minimized_by_focus_loss() {
-                tx.minimize();
+                if s.app.focus_loss == FocusLoss::Close {
+                    window_state::hide();
+                } else {
+                    tx.minimize();
+                }
             } else if window_state::take_needs_place() {
                 #[cfg(windows)]
                 placement::win::move_foreground_above_taskbar();
@@ -458,9 +487,16 @@ pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bo
         }
         W::Focused(false) => {
             s.close_popups();
-            if window_state::on_event(&s.window_state(), window_state::Event::FocusLost) == window_state::Action::Minimize {
-                window_state::note_focus_minimize();
-                tx.minimize();
+            match window_state::on_event(&s.window_state(), window_state::Event::FocusLost) {
+                window_state::Action::Minimize => {
+                    window_state::note_focus_minimize();
+                    tx.minimize();
+                }
+                window_state::Action::Hide => {
+                    window_state::note_focus_minimize();
+                    window_state::hide();
+                }
+                _ => {}
             }
         }
         W::Moved { x, y } if *x > -30000 => {

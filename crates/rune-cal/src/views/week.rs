@@ -102,7 +102,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         row().key("wv-all-day").w_full().pr(space::S2).child(el().w(GUTTER)).children(days.iter().map(|&d| {
             let mine = events.iter().filter(|e| matches!(e.start, EventTime::AllDay(_)) && overlaps_day(s, e, d));
             col().grow(1.0).min_w(0.0).gap(2.0).pr(2.0).children(mine.map(|e| {
-                let c = Color::srgb(s.color_of(&e.calendar));
+                let c = Color::srgb(s.event_color(e));
                 el().w_full().h(18.0).px(4.0).center_y().radius(4.0).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::LABEL).color(t.text).truncate())
             }))
         }))

@@ -95,7 +95,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
     let mut body = col().key("day-view").w_full().grow(1.0).child(area(scroll, zoom));
     if !all_day.is_empty() {
         let pills = row().w_full().px(16.0).py(space::S1).gap(space::S1).children(all_day.iter().map(|e| {
-            let c = Color::srgb(s.color_of(&e.calendar));
+            let c = Color::srgb(s.event_color(e));
             el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::LABEL).color(t.text))
         }));
         body = col().key("day-view").w_full().grow(1.0).child(pills).child(el().w_full().grow(1.0).child(body));
@@ -177,7 +177,7 @@ pub fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, r
 }
 
 fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
-    let base = Color::srgb(s.color_of(&e.calendar));
+    let base = Color::srgb(s.event_color(e));
     let (fill, border, fg) = match e.busy {
         Busy::Busy => (base, base, Color::WHITE),
         Busy::OutOfOffice => (base.mix(Color::BLACK, 0.35), base, Color::WHITE),

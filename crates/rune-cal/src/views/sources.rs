@@ -55,7 +55,7 @@ pub fn sources_view(s: &State, t: &Tokens) -> El {
         None if s.sources.source.is_empty() => empty(t),
         None => list(s, t),
     };
-    col().key("sources-view").w_full().h_full().child(head).child(el().w_full().grow(1.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
+    col().key("sources-view").w_full().h_full().child(head).child(col().key("sources-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
 }
 
 fn empty(t: &Tokens) -> El {

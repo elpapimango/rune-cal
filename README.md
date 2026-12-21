@@ -61,6 +61,11 @@ the default 1 MiB.
 - **Reminders:** Settings, Reminders. "Calendar's own" uses each event's alarms (my times when it has none), "My times" ignores
   them, "Off" silences. Toasts show title, time and place with a Join button for Teams/Zoom/Meet links.
 - **Links** open through the Windows association. Only web, mail, phone, Teams and Zoom addresses are opened; anything else is refused.
+- **When it loses focus** (Settings, Window): stay open, minimize, or close to tray (no taskbar button; the tray icon,
+  Win+1 or the pinned button brings it back). Pin keeps it open in every case.
+- **Colour items by** (Settings, Appearance): status (busy blue, tentative amber, free green, out of office purple) or calendar.
+- **Proxy** (Settings, Calendars): as Windows is set (setup script, automatic detection or manual proxy) or none.
+  `rune-cal --print-proxy https://outlook.office365.com` shows the choice. A proxy that needs a sign-in is not supported.
 - **Start with Windows** (Settings, Window) writes `HKCU\...\Run\rune-cal` and starts minimized.
 
 Render a screen headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene agenda|week|month|picker|menu|settings|sources|res15|res10|res60|monday] --theme dark|light`

@@ -42,7 +42,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
             EventTime::Timed(ts) => fmt::clock(ts, &s.tz),
             EventTime::AllDay(_) => "All day".to_string(),
         };
-        let color = s.color_of(&e.calendar);
+        let color = s.event_color(e);
         list = list.child(
             row()
                 .key(format!("search-result-{n}"))

@@ -22,12 +22,15 @@ pub enum Event {
 pub enum Action {
     None,
     Minimize,
+    /// Take the window away; the app stays in the tray.
+    Hide,
     Quit,
 }
 
 pub fn on_event(s: &WindowState, e: Event) -> Action {
     match e {
         Event::FocusLost if !s.pinned && s.focus_loss == FocusLoss::Minimize => Action::Minimize,
+        Event::FocusLost if !s.pinned && s.focus_loss == FocusLoss::Close => Action::Hide,
         Event::FocusLost => Action::None,
         Event::CloseRequested if s.close_action == CloseAction::Quit => Action::Quit,
         Event::CloseRequested => Action::Minimize,
@@ -66,6 +69,7 @@ impl Geometry {
 }
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -75,7 +79,22 @@ fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
-/// Call when the window was minimized because it lost focus.
+static HIDER: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Rune's views and event handlers cannot hide the window themselves; `main` hands in the way.
+pub fn set_hider(f: impl Fn() + Send + Sync + 'static) {
+    let _ = HIDER.set(Box::new(f));
+}
+
+/// Takes the window away (no taskbar button), leaving the app in the tray.
+pub fn hide() {
+    mark_hidden();
+    if let Some(f) = HIDER.get() {
+        f();
+    }
+}
+
+/// Call when the window was minimized or hidden because it lost focus.
 pub fn note_focus_minimize() {
     FOCUS_MINIMIZED_AT.store(now_ms(), Ordering::Relaxed);
 }

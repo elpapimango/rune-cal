@@ -121,3 +121,73 @@ fn the_teams_zoom_switch_changes_the_setting() {
     press(&mut rt, "set-teams-zoom");
     assert!(!rt.state.app.open_teams_zoom_in_app);
 }
+
+#[test]
+fn settings_scroll_so_the_last_row_is_reachable_in_a_short_window() {
+    let mut s = state(None);
+    s.settings_open = true;
+    let mut rt = Runtime::new(s, view, (420.0, 600.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(1.0 / 60.0);
+    for _ in 0..40 {
+        rt.wheel_event(rune::WheelEvent::new(0.0, -120.0).at(200.0, 400.0));
+        rt.frame(1.0 / 60.0);
+    }
+    for _ in 0..120 {
+        rt.frame(1.0 / 60.0);
+    }
+    let (_, y) = rt.find("set-rem-at-start").expect("the last row");
+    assert!(y < 600.0, "the last row is still below the window, at {y}");
+    press(&mut rt, "set-rem-at-start");
+    assert!(!rt.state.app.reminder_rules.at_start);
+}
+
+#[test]
+fn a_long_calendar_list_scrolls_in_a_short_window() {
+    let mut s = state(None);
+    s.sources_open = true;
+    s.sources.source = (0..20)
+        .map(|i| rune_cal_core::sources::StoredSource { id: format!("s{i}"), name: format!("Calendar {i}"), kind: "ical".into(), poll_minutes: None, enabled: true, visible: true, color: Some(0x2F7AE5) })
+        .collect();
+    let mut rt = Runtime::new(s, view, (420.0, 600.0), Env { system_dark: true, scale: 1.0 });
+    rt.frame(1.0 / 60.0);
+    for _ in 0..80 {
+        rt.wheel_event(rune::WheelEvent::new(0.0, -120.0).at(200.0, 400.0));
+        rt.frame(1.0 / 60.0);
+    }
+    for _ in 0..120 {
+        rt.frame(1.0 / 60.0);
+    }
+    let (_, y) = rt.find("src-vis-s19").expect("the last calendar");
+    assert!(y < 600.0, "the last calendar is still below the window, at {y}");
+}
+
+#[test]
+fn closing_on_focus_loss_can_be_chosen_and_is_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    let mut s = state(Some(path.clone()));
+    s.settings_open = true;
+    let mut rt = runtime(s);
+    press(&mut rt, "set-focus-close");
+    assert_eq!(rt.state.app.focus_loss, FocusLoss::Close);
+    assert_eq!(Settings::load(&path).focus_loss, FocusLoss::Close);
+}
+
+#[test]
+fn colour_and_proxy_choices_are_applied_and_saved() {
+    use rune_cal_core::model::Busy;
+    use rune_cal_core::settings::{ColorBy, ProxyMode};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    let mut s = state(Some(path.clone()));
+    s.settings_open = true;
+    let day = s.day_range(s.selected);
+    let free = s.provider.events_in(day.0, day.1).into_iter().find(|e| e.busy == Busy::Free).expect("a free item in the sample");
+    assert_eq!(s.event_color(&free), rune_cal::status_color(Busy::Free), "status is the default");
+    let mut rt = runtime(s);
+    press(&mut rt, "set-color-calendar");
+    press(&mut rt, "set-proxy-none");
+    assert_eq!(rt.state.event_color(&free), rt.state.color_of(&free.calendar));
+    let saved = Settings::load(&path);
+    assert_eq!((saved.color_by, saved.proxy), (ColorBy::Calendar, ProxyMode::None));
+}

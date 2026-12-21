@@ -56,18 +56,11 @@ const MAX_REDIRECTS: usize = 5;
 
 pub fn fetch(url: &str, etag: Option<&str>) -> Result<Fetched, FetchError> {
     let mut url = normalize_url(url)?;
-    let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build();
     // Redirects are followed here, not by ureq, so every hop is checked like the first address:
-    // https never falls back to http, and http stays on this computer.
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .timeout_global(Some(Duration::from_secs(90)))
-        .timeout_connect(Some(Duration::from_secs(15)))
-        .build()
-        .into();
+    // https never falls back to http, and http stays on this computer. Each hop also gets its
+    // own proxy choice.
     for _ in 0..=MAX_REDIRECTS {
+        let agent = crate::net::agent(&url, Duration::from_secs(90), false);
         let mut req = agent.get(&url);
         if let Some(e) = etag {
             req = req.header("If-None-Match", e);
@@ -90,6 +83,7 @@ pub fn fetch(url: &str, etag: Option<&str>) -> Result<Fetched, FetchError> {
             }
             401 | 403 => return Err(FetchError::new(format!("The server refused access (HTTP {})", resp.status().as_u16()))),
             404 | 410 => return Err(FetchError::new(format!("The server has no calendar at this address (HTTP {})", resp.status().as_u16()))),
+            407 => return Err(FetchError::new("The proxy asked for a sign-in, which rune-cal cannot do yet")),
             code => return Err(FetchError::new(format!("The server answered HTTP {code}"))),
         }
     }
@@ -123,6 +117,8 @@ pub(crate) fn describe(e: &ureq::Error) -> &'static str {
         HostNotFound => "The server's name could not be found; check the network connection",
         ConnectionFailed => "Could not connect to the server",
         Tls(_) | Pem(_) => "A secure connection could not be made",
+        ConnectProxyFailed(why) if why.contains("407") => "The proxy asked for a sign-in, which rune-cal cannot do yet",
+        ConnectProxyFailed(_) | InvalidProxyUrl => "The proxy refused the connection",
         _ => "The calendar could not be downloaded",
     }
 }
