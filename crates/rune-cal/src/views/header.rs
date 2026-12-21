@@ -2,7 +2,7 @@
 
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, TextStyle, col, el, row, text, text_input};
+use rune::{Color, El, col, el, row, text, text_input};
 
 use crate::fmt;
 use crate::theme::Tokens;
@@ -17,7 +17,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
         .center_y()
         .radius(18.0)
         .border(1.0, t.border)
-        .child(text_input(&s.search, type_::BODY).placeholder("Search for a calendar event", t.muted).key("search-input").single_line().grow(1.0).min_w(0.0).on_edit(|s: &mut State| &mut s.search));
+        .child(text_input(&s.search, type_::body()).placeholder("Search for a calendar event", t.muted).key("search-input").single_line().grow(1.0).min_w(0.0).on_edit(|s: &mut State| &mut s.search));
     let date_title = row()
         .key("date-title")
         .role("button")
@@ -34,8 +34,8 @@ pub fn header(s: &State, t: &Tokens) -> El {
             s.view_menu_open = false;
             s.picker_month = s.selected.first_of_month();
         })
-        .child(text(fmt::date_title(s.selected)).font(TextStyle::new(18.0, 600.0)).color(t.text))
-        .child(text(if s.picker_open { "^" } else { "v" }).font(type_::LABEL).color(t.muted));
+        .child(text(fmt::date_title(s.selected)).font(crate::theme::strong(18.0)).color(t.text))
+        .child(text(if s.picker_open { "^" } else { "v" }).font(type_::label()).color(t.muted));
     let today = button("btn-today", "Today", t).on_press(|s: &mut State| {
         s.selected = s.today;
         s.scroll_pending = true;
@@ -53,7 +53,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
             .min_h(20.0)
             .center_y()
             .on_press(|s: &mut State| s.refresh_now())
-            .child(text(st.text).font(type_::LABEL).color(if st.failed { Color::srgb(0xD13438) } else { t.muted }).a11y_hidden())
+            .child(text(st.text).font(type_::label()).color(if st.failed { Color::srgb(0xD13438) } else { t.muted }).a11y_hidden())
     });
     col()
         .w_full()
@@ -77,7 +77,7 @@ fn button(key: &str, label: &str, t: &Tokens) -> El {
         .fill(t.surface)
         .hover(t.hover)
         .press(t.press)
-        .child(text(label.to_string()).font(TextStyle::new(14.0, 600.0)).color(t.text).a11y_hidden())
+        .child(text(label.to_string()).font(crate::theme::strong(14.0)).color(t.text).a11y_hidden())
 }
 
 /// The popup listing the views, shown under the view button.
@@ -99,7 +99,7 @@ pub fn view_menu(s: &State, t: &Tokens) -> El {
                 s.view_menu_open = false;
                 s.scroll_pending = true;
             })
-            .child(text(kind.label().to_string()).font(type_::BODY).color(t.text).a11y_hidden())
+            .child(text(kind.label().to_string()).font(type_::body()).color(t.text).a11y_hidden())
     };
     col()
         .key("view-menu")
@@ -126,6 +126,6 @@ pub fn view_menu(s: &State, t: &Tokens) -> El {
                     s.update_app(|a| a.show_weekends = !a.show_weekends);
                     s.view_menu_open = false;
                 })
-                .child(text(if s.settings.show_weekends { "Work week only" } else { "Show weekends" }).font(type_::BODY).color(t.text).a11y_hidden()),
+                .child(text(if s.settings.show_weekends { "Work week only" } else { "Show weekends" }).font(type_::body()).color(t.text).a11y_hidden()),
         )
 }

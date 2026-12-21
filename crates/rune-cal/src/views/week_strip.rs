@@ -3,7 +3,7 @@
 use jiff::ToSpan;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{El, col, el, row, text};
 
 use crate::State;
 use crate::theme::Tokens;
@@ -21,7 +21,7 @@ pub fn week_strip(s: &State, t: &Tokens) -> El {
             .center()
             .fill(if selected { t.accent } else { rune::Color::TRANSPARENT })
             .border(if is_today && !selected { 1.5 } else { 0.0 }, t.accent)
-            .child(text(d.day().to_string()).font(TextStyle::new(15.0, 500.0)).color(if selected { rune::Color::BLACK } else { t.text }).a11y_hidden());
+            .child(text(d.day().to_string()).font(crate::theme::regular(15.0)).color(if selected { rune::Color::BLACK } else { t.text }).a11y_hidden());
         col()
             .key(format!("wk-{d}"))
             .role("button")
@@ -34,7 +34,7 @@ pub fn week_strip(s: &State, t: &Tokens) -> El {
                 s.selected = d;
                 s.scroll_pending = true;
             })
-            .child(text(crate::fmt::weekday_initial(d)).font(type_::LABEL).color(t.text).a11y_hidden())
+            .child(text(crate::fmt::weekday_initial(d)).font(type_::label()).color(t.text).a11y_hidden())
             .child(circle)
     });
     let arrow = |key: &'static str, glyph: &'static str, days: i64| {
@@ -47,7 +47,7 @@ pub fn week_strip(s: &State, t: &Tokens) -> El {
             .radius(radius::SM)
             .hover(t.hover)
             .on_press(move |s: &mut State| s.selected = s.selected.checked_add(days.days()).unwrap())
-            .child(text(glyph).font(type_::LABEL).color(t.muted).a11y_hidden())
+            .child(text(glyph).font(type_::label()).color(t.muted).a11y_hidden())
     };
     row().key("week-strip").w_full().px(space::S2).py(space::S2).center_y().child(arrow("wk-prev", "<", -7)).child(row().grow(1.0).children(cells)).child(arrow("wk-next", ">", 7))
 }

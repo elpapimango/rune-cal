@@ -23,6 +23,17 @@ pub fn place(work: Rect, cursor: Option<(i32, i32)>, size: (i32, i32), margin: i
     (x, y, w, h)
 }
 
+/// Space between the panel and the taskbar, in logical pixels (as the Microsoft 365 panel has it).
+pub const GAP: f32 = 8.0;
+
+/// Where to put a window whose outer rectangle carries an invisible resize frame, so that the
+/// part that shows (`visible`) lands where `place` wants it.
+pub fn snap(work: Rect, cursor: Option<(i32, i32)>, outer: Rect, visible: Rect, margin: i32) -> (i32, i32) {
+    let size = (visible.right - visible.left, visible.bottom - visible.top);
+    let (x, y, ..) = place(work, cursor, size, margin);
+    (x - (visible.left - outer.left), y - (visible.top - outer.top))
+}
+
 /// Whether a taskbar button (as Windows' UI Automation names it) is this app's.
 pub fn is_our_taskbar_button(name: &str, automation_id: &str) -> bool {
     let (n, id) = (name.to_lowercase(), automation_id.to_lowercase());
@@ -85,15 +96,21 @@ pub mod win {
     /// Where the panel goes now: above the taskbar button (else under the pointer if that is on
     /// the taskbar, else centred), as `(x, y, width, height)` in physical pixels.
     pub fn panel_placement(size: (i32, i32)) -> Option<(i32, i32, i32, i32)> {
-        let work = work_area()?;
-        let k = scale();
-        let anchor = taskbar_icon().map(|r| ((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or_else(cursor);
-        Some(super::place(work, anchor, size, (12.0 * k) as i32))
+        Some(super::place(work_area()?, anchor(), size, gap()))
+    }
+
+    fn anchor() -> Option<(i32, i32)> {
+        taskbar_icon().map(|r| ((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or_else(cursor)
+    }
+
+    fn gap() -> i32 {
+        (super::GAP * scale()).round() as i32
     }
 
     /// Moves the foreground window (ours, just after it took focus) above the taskbar button,
     /// keeping its size.
     pub fn move_foreground_above_taskbar() {
+        use windows_sys::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
         use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
         unsafe {
             let hwnd = GetForegroundWindow();
@@ -101,7 +118,14 @@ pub mod win {
             if hwnd.is_null() || GetWindowRect(hwnd, &mut r) == 0 {
                 return;
             }
-            if let Some((x, y, ..)) = panel_placement((r.right - r.left, r.bottom - r.top)) {
+            // The frame Windows draws; the window rectangle is larger by its invisible borders.
+            let mut v = r;
+            if DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS as u32, (&mut v as *mut RECT).cast(), size_of::<RECT>() as u32) != 0 {
+                v = r;
+            }
+            let rect = |r: RECT| Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+            if let Some(work) = work_area() {
+                let (x, y) = super::snap(work, anchor(), rect(r), rect(v), gap());
                 SetWindowPos(hwnd, std::ptr::null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
         }

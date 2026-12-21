@@ -350,6 +350,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     };
     let backdrop_active = cx.window_backdrop() != WindowBackdrop::None;
     let t = theme::tokens(dark, backdrop_active);
+    theme::set_text_weight(s.app.text_weight);
     let cs = chrome::ChromeState { tokens: t, insets: cx.chrome_insets(), pinned: s.pinned };
     if s.sources_open {
         return chrome::frame(views::sources::sources_view(s, &t), &cs);

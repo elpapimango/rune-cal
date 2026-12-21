@@ -5,7 +5,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, TextStyle, col, el, row, text};
+use rune::{Color, El, col, el, row, text};
 use rune_cal_core::layout::{Offscreen, Placed, layout_day};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::weeks::{week_number, week_start, work_week_start};
@@ -57,7 +57,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
                 s.selected = s.selected.checked_add(d.days()).unwrap();
                 s.scroll_pending = true;
             })
-            .child(text(glyph).font(type_::BODY).color(t.muted).a11y_hidden())
+            .child(text(glyph).font(type_::body()).color(t.muted).a11y_hidden())
     };
     let title = row()
         .w_full()
@@ -66,7 +66,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         .center_y()
         .gap(space::S2)
         .child(nav("wv-prev", "<", -7))
-        .child(el().key("week-label").grow(1.0).center().child(text(week_label(s)).font(TextStyle::new(14.0, 600.0)).color(t.text)))
+        .child(el().key("week-label").grow(1.0).center().child(text(week_label(s)).font(crate::theme::strong(14.0)).color(t.text)))
         .child(nav("wv-next", ">", 7));
 
     let heads = row().w_full().pr(space::S2).child(el().w(GUTTER)).children(days.iter().map(|&d| {
@@ -87,13 +87,13 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
                 s.scroll_pending = true;
             })
             .child(
-                col().items_center().child(text(fmt::weekday_initial(d)).font(type_::LABEL).color(t.muted).a11y_hidden()).child(
+                col().items_center().child(text(fmt::weekday_initial(d)).font(type_::label()).color(t.muted).a11y_hidden()).child(
                     el().size(26.0, 26.0)
                         .radius(13.0)
                         .center()
                         .fill(if selected { t.accent } else { Color::TRANSPARENT })
                         .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
-                        .child(text(d.day().to_string()).font(TextStyle::new(13.0, 600.0)).color(if selected { Color::BLACK } else { t.text }).a11y_hidden()),
+                        .child(text(d.day().to_string()).font(crate::theme::strong(13.0)).color(if selected { Color::BLACK } else { t.text }).a11y_hidden()),
                 ),
             )
     }));
@@ -104,7 +104,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
             let mine = events.iter().filter(|e| matches!(e.start, EventTime::AllDay(_)) && overlaps_day(s, e, d));
             col().grow(1.0).min_w(0.0).gap(2.0).pr(2.0).children(mine.map(|e| {
                 let c = Color::srgb(s.event_color(e));
-                el().w_full().h(18.0).px(4.0).center_y().radius(4.0).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::LABEL).color(t.text).truncate())
+                el().w_full().h(18.0).px(4.0).center_y().radius(4.0).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::label()).color(t.text).truncate())
             }))
         }))
     });
@@ -118,7 +118,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         } else {
             String::new()
         };
-        el().key(format!("row-{min}")).w_full().h(ROW_PX).pl(space::S1).pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted))
+        el().key(format!("row-{min}")).w_full().h(ROW_PX).pl(space::S1).pr(space::S2).child(text(label).font(type_::label()).color(t.muted))
     }));
 
     let columns = days.iter().map(|&d| {

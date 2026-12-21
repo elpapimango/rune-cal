@@ -3,7 +3,7 @@
 use jiff::ToSpan;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, ScrollSpec, TextStyle, col, el, row, text};
+use rune::{Color, El, ScrollSpec, col, el, row, text};
 
 use crate::theme::Tokens;
 use crate::{State, fmt};
@@ -19,13 +19,13 @@ pub fn agenda_view(s: &State, t: &Tokens) -> El {
         if events.is_empty() {
             continue;
         }
-        list = list.child(text(fmt::agenda_heading(d, s.today)).font(TextStyle::new(18.0, 600.0)).color(t.text));
+        list = list.child(text(fmt::agenda_heading(d, s.today)).font(crate::theme::strong(18.0)).color(t.text));
         for e in &events {
             let upcoming = !tagged && matches!(e.start, EventTime::Timed(a) if a >= s.now);
             if upcoming {
                 tagged = true;
                 list =
-                    list.child(el().key("up-next").px(space::S3).h(24.0).center().radius(radius::SM).fill(t.accent.alpha(0.25)).child(text("Up next").font(TextStyle::new(13.0, 600.0)).color(t.text)));
+                    list.child(el().key("up-next").px(space::S3).h(24.0).center().radius(radius::SM).fill(t.accent.alpha(0.25)).child(text("Up next").font(crate::theme::strong(13.0)).color(t.text)));
             }
             list = list.child(row_for(s, t, e));
         }
@@ -57,7 +57,7 @@ fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
             .fill(t.accent)
             .hover(t.accent)
             .on_press(move |s: &mut State| s.open_link(&url))
-            .child(text("Join").font(TextStyle::new(13.0, 600.0)).color(Color::WHITE).a11y_hidden())
+            .child(text("Join").font(crate::theme::strong(13.0)).color(Color::WHITE).a11y_hidden())
     });
     row()
         .key(format!("ag-{}", e.id.0))
@@ -66,13 +66,13 @@ fn row_for(s: &State, t: &Tokens, e: &Event) -> El {
         .gap(space::S3)
         .center_y()
         .child(bar)
-        .child(col().w(84.0).child(text(time).font(TextStyle::new(13.0, 600.0)).color(t.text)).child(text(dur).font(type_::LABEL).color(t.muted)))
+        .child(col().w(84.0).child(text(time).font(crate::theme::strong(13.0)).color(t.text)).child(text(dur).font(type_::label()).color(t.muted)))
         .child(
             col()
                 .grow(1.0)
                 .min_w(0.0)
-                .child(text(e.title.clone()).font(TextStyle::new(15.0, 600.0)).color(t.text).truncate())
-                .child(text(e.location.clone().unwrap_or_default()).font(type_::LABEL).color(t.muted).truncate()),
+                .child(text(e.title.clone()).font(crate::theme::strong(15.0)).color(t.text).truncate())
+                .child(text(e.location.clone().unwrap_or_default()).font(type_::label()).color(t.muted).truncate()),
         )
         .children(join)
 }

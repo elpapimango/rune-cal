@@ -6,7 +6,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, TextStyle, col, el, row, text};
+use rune::{Color, El, col, el, row, text};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::weeks::{FirstDay, is_weekend, month_grid, week_number};
 
@@ -66,7 +66,7 @@ pub fn month_view(s: &State, t: &Tokens) -> El {
             .radius(radius::SM)
             .hover(t.hover)
             .on_press(move |s: &mut State| s.selected = s.selected.first_of_month().checked_add(months.months()).unwrap())
-            .child(text(glyph).font(type_::BODY).color(t.muted).a11y_hidden())
+            .child(text(glyph).font(type_::body()).color(t.muted).a11y_hidden())
     };
     let title = row()
         .w_full()
@@ -75,13 +75,13 @@ pub fn month_view(s: &State, t: &Tokens) -> El {
         .center_y()
         .gap(space::S2)
         .child(nav("mo-prev", "<", -1))
-        .child(el().grow(1.0).center().child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(14.0, 600.0)).color(t.text)))
+        .child(el().grow(1.0).center().child(text(month.strftime("%B %Y").to_string()).font(crate::theme::strong(14.0)).color(t.text)))
         .child(nav("mo-next", ">", 1));
     let head = row()
         .w_full()
         .px(space::S2)
-        .child(el().w(28.0).h(22.0).center().child(text("W").font(type_::LABEL).color(t.muted)))
-        .children(rows[0].iter().filter(shown).map(|d| el().grow(1.0).min_w(0.0).h(22.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::LABEL).color(t.text))));
+        .child(el().w(28.0).h(22.0).center().child(text("W").font(type_::label()).color(t.muted)))
+        .children(rows[0].iter().filter(shown).map(|d| el().grow(1.0).min_w(0.0).h(22.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::label()).color(t.text))));
     let numbers = week_numbers(s);
     let body = rows.iter().enumerate().map(|(i, week)| {
         row()
@@ -89,7 +89,7 @@ pub fn month_view(s: &State, t: &Tokens) -> El {
             .grow(1.0)
             .min_h(0.0)
             .border_sides([1.0, 0.0, 0.0, 0.0], t.border.alpha(0.6))
-            .child(el().key(format!("mo-wn-{i}")).w(28.0).h_full().pt(6.0).items_center().child(text(numbers[i].to_string()).font(type_::LABEL).color(t.muted)))
+            .child(el().key(format!("mo-wn-{i}")).w(28.0).h_full().pt(6.0).items_center().child(text(numbers[i].to_string()).font(type_::label()).color(t.muted)))
             .children(week.iter().filter(shown).map(|&d| cell(s, t, d, month.month(), events.get(&d).map(Vec::as_slice).unwrap_or(&[]))))
     });
     col().key("month-view").w_full().grow(1.0).child(title).child(head).child(col().w_full().grow(1.0).px(space::S2).pb(space::S2).children(body))
@@ -100,7 +100,7 @@ fn cell(s: &State, t: &Tokens, d: Date, month: i8, events: &[Event]) -> El {
     let selected = d == s.selected;
     let number = el().size(22.0, 22.0).radius(11.0).center().fill(if selected { t.accent } else { Color::TRANSPARENT }).border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent).child(
         text(d.day().to_string())
-            .font(TextStyle::new(12.0, 600.0))
+            .font(crate::theme::strong(12.0))
             .color(if selected {
                 Color::BLACK
             } else if in_month {
@@ -126,11 +126,11 @@ fn cell(s: &State, t: &Tokens, d: Date, month: i8, events: &[Event]) -> El {
                 .center_y()
                 .gap(3.0)
                 .child(el().size(5.0, 5.0).radius(2.5).fill(color))
-                .child(text(e.title.clone()).font(TextStyle::new(10.0, 500.0)).color(if in_month { t.text } else { t.muted }).truncate().a11y_hidden()),
+                .child(text(e.title.clone()).font(crate::theme::regular(10.0)).color(if in_month { t.text } else { t.muted }).truncate().a11y_hidden()),
         );
     }
     if events.len() > SHOWN {
-        c = c.child(text(format!("+{} more", events.len() - SHOWN)).font(TextStyle::new(10.0, 500.0)).color(t.muted).a11y_hidden());
+        c = c.child(text(format!("+{} more", events.len() - SHOWN)).font(crate::theme::regular(10.0)).color(t.muted).a11y_hidden());
     }
     c
 }

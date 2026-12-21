@@ -35,6 +35,15 @@ pub enum ProxyMode {
     None,
 }
 
+/// How heavy text is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextWeight {
+    Thin,
+    Light,
+    Regular,
+}
+
 /// What gives an item its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -96,6 +105,7 @@ pub struct Settings {
     pub reminder_mode: ReminderMode,
     pub proxy: ProxyMode,
     pub color_by: ColorBy,
+    pub text_weight: TextWeight,
 }
 
 impl Default for Settings {
@@ -119,6 +129,7 @@ impl Default for Settings {
             reminder_mode: ReminderMode::Calendar,
             proxy: ProxyMode::System,
             color_by: ColorBy::Status,
+            text_weight: TextWeight::Light,
         }
     }
 }
@@ -147,6 +158,7 @@ struct Raw {
     reminder_mode: ReminderMode,
     proxy: ProxyMode,
     color_by: ColorBy,
+    text_weight: TextWeight,
 }
 
 impl Default for Raw {
@@ -176,6 +188,7 @@ impl From<&Settings> for Raw {
             reminder_mode: s.reminder_mode,
             proxy: s.proxy,
             color_by: s.color_by,
+            text_weight: s.text_weight,
         }
     }
 }
@@ -204,6 +217,7 @@ impl From<Raw> for Settings {
             reminder_mode: r.reminder_mode,
             proxy: r.proxy,
             color_by: r.color_by,
+            text_weight: r.text_weight,
         }
     }
 }

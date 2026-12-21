@@ -205,3 +205,14 @@ fn a_scrollbar_shows_only_when_there_is_more_to_see() {
         assert!(rt.find("app-version").is_some());
     }
 }
+
+#[test]
+fn the_text_weight_can_be_chosen() {
+    let mut st = state(None);
+    st.settings_open = true;
+    let mut rt = runtime(st);
+    press(&mut rt, "set-weight-regular");
+    assert_eq!(rt.state.app.text_weight, rune_cal_core::settings::TextWeight::Regular);
+    press(&mut rt, "set-weight-thin");
+    assert_eq!(rt.state.app.text_weight, rune_cal_core::settings::TextWeight::Thin);
+}

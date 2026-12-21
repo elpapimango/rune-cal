@@ -48,3 +48,15 @@ fn recognises_our_taskbar_button_by_name_or_automation_id() {
     assert!(!is_our_taskbar_button("Microsoft Edge - 3 running windows", "Appid: MSEdge"));
     assert!(!is_our_taskbar_button("File Explorer", ""));
 }
+
+use rune_cal::placement::snap;
+
+#[test]
+fn the_visible_window_not_its_invisible_frame_sits_next_to_the_taskbar() {
+    // 9 px of invisible resize frame left, right and below, as at 150 %.
+    let outer = Rect { left: 100, top: 100, right: 748, bottom: 825 };
+    let visible = Rect { left: 109, top: 100, right: 739, bottom: 816 };
+    let (x, y) = snap(work(), Some((900, 1050)), outer, visible, 12);
+    assert_eq!(y + (visible.bottom - outer.top), 1032 - 12, "visible bottom");
+    assert_eq!(x + 9 + 630 / 2, 900, "visible centre over the pointer");
+}

@@ -3,7 +3,7 @@
 use jiff::ToSpan;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, ScrollSpec, TextStyle, col, el, row, text};
+use rune::{Color, El, ScrollSpec, col, el, row, text};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::query::search;
 
@@ -27,7 +27,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
     let events = results(s);
     let mut list = col().key("search-results").w_full().grow(1.0).px(16.0).gap(space::S2).scroll(ScrollSpec { stick_bottom: false });
     if events.is_empty() {
-        return list.child(text("No events match").key("search-none").font(type_::BODY).color(t.muted).py(space::S3));
+        return list.child(text("No events match").key("search-none").font(type_::body()).color(t.muted).py(space::S3));
     }
     let mut last = None;
     for (n, e) in events.iter().enumerate() {
@@ -37,7 +37,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
         };
         if last != Some(day) {
             last = Some(day);
-            list = list.child(text(fmt::agenda_heading(day, s.today)).font(TextStyle::new(16.0, 600.0)).color(t.text).pt(space::S2));
+            list = list.child(text(fmt::agenda_heading(day, s.today)).font(crate::theme::strong(16.0)).color(t.text).pt(space::S2));
         }
         let when = match e.start {
             EventTime::Timed(ts) => fmt::clock(ts, &s.tz),
@@ -64,7 +64,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
                     s.scroll_pending = true;
                 })
                 .child(el().size(4.0, 28.0).radius(2.0).fill(Color::srgb(color)))
-                .child(col().grow(1.0).min_w(0.0).child(text(e.title.clone()).font(type_::BODY).color(t.text).a11y_hidden()).child(text(when).font(type_::LABEL).color(t.muted).a11y_hidden())),
+                .child(col().grow(1.0).min_w(0.0).child(text(e.title.clone()).font(type_::body()).color(t.text).a11y_hidden()).child(text(when).font(type_::label()).color(t.muted).a11y_hidden())),
         );
     }
     list

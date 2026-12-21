@@ -3,7 +3,7 @@
 use jiff::ToSpan;
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{El, col, el, row, text};
 
 use crate::State;
 use crate::theme::Tokens;
@@ -27,7 +27,7 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
             .radius(radius::SM)
             .hover(t.hover)
             .on_press(move |s: &mut State| s.picker_month = s.picker_month.checked_add(months.months()).unwrap())
-            .child(text(glyph).font(type_::BODY).color(t.muted).a11y_hidden())
+            .child(text(glyph).font(type_::body()).color(t.muted).a11y_hidden())
     };
     let title = row()
         .w_full()
@@ -35,15 +35,15 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
         .h(40.0)
         .center_y()
         .justify_between()
-        .child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(15.0, 600.0)).color(t.text))
+        .child(text(month.strftime("%B %Y").to_string()).font(crate::theme::strong(15.0)).color(t.text))
         .child(row().gap(space::S1).child(nav("pk-prev", "<", -1)).child(nav("pk-next", ">", 1)));
     let head = row()
         .w_full()
-        .child(el().size(CELL, 28.0).center().child(text("W").font(type_::LABEL).color(t.muted)))
-        .children(grid[0].iter().filter(shown).map(|d| el().grow(1.0).h(28.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::LABEL).color(t.text))));
+        .child(el().size(CELL, 28.0).center().child(text("W").font(type_::label()).color(t.muted)))
+        .children(grid[0].iter().filter(shown).map(|d| el().grow(1.0).h(28.0).center().child(text(crate::fmt::weekday_initial(*d)).font(type_::label()).color(t.text))));
     let rows = grid.iter().enumerate().map(|(i, week)| {
         let wn = week_number(week[0], s.settings.numbering, s.settings.first_day);
-        row().w_full().child(el().key(format!("pk-wn-{i}")).size(CELL, CELL).center().child(text(wn.to_string()).font(type_::LABEL).color(t.muted))).children(week.iter().filter(shown).map(|d| {
+        row().w_full().child(el().key(format!("pk-wn-{i}")).size(CELL, CELL).center().child(text(wn.to_string()).font(type_::label()).color(t.muted))).children(week.iter().filter(shown).map(|d| {
             let d = *d;
             let in_month = d.month() == month.month();
             let selected = d == s.selected;
@@ -67,7 +67,7 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
                         .border(if d == s.today && !selected { 1.5 } else { 0.0 }, t.accent)
                         .child(
                             text(d.day().to_string())
-                                .font(type_::BODY)
+                                .font(type_::body())
                                 .color(if selected {
                                     rune::Color::BLACK
                                 } else if in_month {

@@ -43,7 +43,7 @@ fn titlebar(cs: &ChromeState) -> El {
             #[cfg(windows)]
             crate::placement::win::set_foreground_topmost(s.pinned || s.app.always_on_top);
         })
-        .child(text("Pin").font(type_::LABEL).color(if cs.pinned { t.accent } else { t.muted }).a11y_hidden());
+        .child(text("Pin").font(type_::label()).color(if cs.pinned { t.accent } else { t.muted }).a11y_hidden());
     let menu = el()
         .key("menu")
         .role("button")
@@ -55,7 +55,7 @@ fn titlebar(cs: &ChromeState) -> El {
         .hover(t.hover)
         .press(t.press)
         .on_press(|s: &mut State| s.menu_open = !s.menu_open)
-        .child(text("...").font(type_::TITLE).color(t.muted).a11y_hidden());
+        .child(text("...").font(type_::title()).color(t.muted).a11y_hidden());
     row()
         .key("titlebar")
         .h(44.0)
@@ -65,7 +65,7 @@ fn titlebar(cs: &ChromeState) -> El {
         .center_y()
         .justify_between()
         .window_drag()
-        .child(row().center_y().gap(space::S2).child(icon).child(text("rune-cal").font(type_::TITLE).color(t.text)))
+        .child(row().center_y().gap(space::S2).child(icon).child(text("rune-cal").font(type_::title()).color(t.text)))
         .child(row().center_y().gap(space::S1).child(pin).child(menu))
 }
 
@@ -86,7 +86,7 @@ pub fn more_menu(t: &Tokens) -> El {
                 s.menu_open = false;
                 f(s, tx);
             })
-            .child(text(label).font(type_::BODY).color(t.text).a11y_hidden())
+            .child(text(label).font(type_::body()).color(t.text).a11y_hidden())
     };
     col()
         .key("more-menu")

@@ -2,7 +2,7 @@
 
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, ScrollPos, ScrollSpec, TextStyle, Tx, WheelEvent, col, el, row, text};
+use rune::{Color, El, ScrollPos, ScrollSpec, Tx, WheelEvent, col, el, row, text};
 
 use crate::theme::Tokens;
 use crate::{State, fmt};
@@ -53,7 +53,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
             .key(format!("row-{min}"))
             .w_full()
             .h(ROW_PX)
-            .child(el().w(GUTTER).h_full().pl(space::S1).pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted)))
+            .child(el().w(GUTTER).h_full().pl(space::S1).pr(space::S2).child(text(label).font(type_::label()).color(t.muted)))
             .child(el().grow(1.0).h_full().border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.line_hour } else { t.line_minor }))
     }));
 
@@ -99,7 +99,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
     if !all_day.is_empty() {
         let pills = row().w_full().px(16.0).py(space::S1).gap(space::S1).children(all_day.iter().map(|e| {
             let c = Color::srgb(s.event_color(e));
-            el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::LABEL).color(t.text))
+            el().px(space::S2).h(22.0).center_y().radius(radius::SM).fill(c.alpha(0.3)).border(1.0, c).child(text(e.title.clone()).font(type_::label()).color(t.text))
         }));
         body = col().key("day-view").w_full().grow(1.0).child(pills).child(el().w_full().grow(1.0).child(body));
     }
@@ -118,7 +118,7 @@ pub fn zoom_control(t: &Tokens, rs: RowSpec) -> El {
         .radius(radius::MD)
         .border(1.0, t.border)
         .child(zoom_button("zoom-out", "-", t, |s: &mut State, tx: &mut Tx| s.zoom_out(tx)))
-        .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::LABEL).color(t.muted)))
+        .child(el().key("zoom-label").px(space::S1).child(text(format!("{} min", rs.resolution_min)).font(type_::label()).color(t.muted)))
         .child(zoom_button("zoom-in", "+", t, |s: &mut State, tx: &mut Tx| s.zoom_in(tx)))
 }
 
@@ -141,7 +141,7 @@ fn marker(which: &str, n: usize, t: &Tokens) -> El {
         .center()
         .hover(t.hover)
         .on_press(|s: &mut State| s.settings.all_day_hours = true)
-        .child(text(format!("{n} {which} (show all hours)")).font(type_::LABEL).color(t.muted).a11y_hidden())
+        .child(text(format!("{n} {which} (show all hours)")).font(type_::label()).color(t.muted).a11y_hidden())
 }
 
 fn zoom_button(key: &'static str, glyph: &'static str, t: &Tokens, f: fn(&mut State, &mut Tx)) -> El {
@@ -155,7 +155,12 @@ fn zoom_button(key: &'static str, glyph: &'static str, t: &Tokens, f: fn(&mut St
         .hover(t.hover)
         .press(t.press)
         .on_press(f)
-        .child(text(glyph).font(TextStyle::new(16.0, 600.0)).color(t.text).a11y_hidden())
+        .child(text(glyph).font(crate::theme::strong(16.0)).color(t.text).a11y_hidden())
+}
+
+/// The title size that fits a block this tall (logical pixels).
+pub fn block_font(height: f32) -> f32 {
+    (height * 0.68).clamp(9.0, 13.0)
 }
 
 /// Overlapping events side by side. `narrow` (the Week view) leaves out the place and organizer, so
@@ -196,17 +201,19 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32, narrow: bool) -> El {
     } else {
         (fill, border, fg, base)
     };
-    let title = text(e.title.clone()).font(TextStyle::new(13.0, 600.0)).color(fg).truncate();
+    let size = block_font(h - 1.0);
+    let small = size < 13.0;
+    let title = text(e.title.clone()).font(crate::theme::strong(size)).color(fg).truncate();
     let sub = e.location.clone().unwrap_or_default();
     let content = if narrow {
         col().w_full().min_w(0.0).child(title)
     } else if h < 44.0 {
-        row().w_full().min_w(0.0).center_y().gap(space::S2).child(title).child(text(sub).font(type_::LABEL).color(fg.alpha(0.85)).truncate())
+        row().w_full().min_w(0.0).center_y().gap(space::S2).child(title).child(text(sub).font(crate::theme::regular(size - 1.0)).color(fg.alpha(0.85)).truncate())
     } else {
         let mut c = col().w_full().min_w(0.0).child(title);
-        c = c.child(text(sub).font(type_::LABEL).color(fg.alpha(0.85)).truncate());
+        c = c.child(text(sub).font(type_::label()).color(fg.alpha(0.85)).truncate());
         if let Some(o) = &e.organizer {
-            c = c.child(text(o.clone()).font(type_::LABEL).color(fg.alpha(0.85)).truncate());
+            c = c.child(text(o.clone()).font(type_::label()).color(fg.alpha(0.85)).truncate());
         }
         c
     };
@@ -219,7 +226,7 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32, narrow: bool) -> El {
         .fill(fill)
         .border(1.0, border)
         .child(el().w(4.0).h_full().fill(base))
-        .child(el().grow(1.0).min_w(0.0).h_full().px(if narrow { 3.0 } else { space::S2 }).py(if narrow { 0.0 } else { 2.0 }).child(content))
+        .child(if small { row().center_y() } else { col() }.grow(1.0).min_w(0.0).h_full().px(if narrow { 3.0 } else { space::S2 }).py(if narrow || small { 0.0 } else { 2.0 }).child(content))
 }
 
 /// The scrolling timeline plus the zoom buttons. Ctrl + wheel zooms (a plain wheel falls

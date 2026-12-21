@@ -1,7 +1,10 @@
 //! Colours for both themes, derived from Rune's tokens plus the calendar-specific ones.
 
-use rune::Color;
+use std::cell::Cell;
+
 use rune::tok;
+use rune::{Color, TextStyle};
+use rune_cal_core::settings::TextWeight;
 
 #[derive(Clone, Copy)]
 pub struct Tokens {
@@ -38,10 +41,46 @@ pub fn tokens(dark: bool, backdrop_active: bool) -> Tokens {
     }
 }
 
-/// Text styles. Labels are regular and headings semibold, as Windows' own calendar draws them.
+/// The (text, heading) weights for a choice.
+pub fn weights(w: TextWeight) -> (f32, f32) {
+    match w {
+        TextWeight::Thin => (300.0, 400.0),
+        TextWeight::Light => (350.0, 450.0),
+        TextWeight::Regular => (400.0, 600.0),
+    }
+}
+
+thread_local! {
+    static WEIGHT: Cell<TextWeight> = const { Cell::new(TextWeight::Light) };
+}
+
+/// Sets the weight the text styles below use; the root view calls it before building anything.
+pub fn set_text_weight(w: TextWeight) {
+    WEIGHT.set(w);
+}
+
+/// Ordinary text of this size.
+pub fn regular(size: f32) -> TextStyle {
+    TextStyle::new(size, weights(WEIGHT.get()).0)
+}
+
+/// Headings and event titles.
+pub fn strong(size: f32) -> TextStyle {
+    TextStyle::new(size, weights(WEIGHT.get()).1)
+}
+
 pub mod type_ {
     use rune::TextStyle;
-    pub const BODY: TextStyle = TextStyle::new(13.0, 400.0);
-    pub const LABEL: TextStyle = TextStyle::new(12.0, 400.0);
-    pub const TITLE: TextStyle = TextStyle::new(13.0, 600.0);
+
+    pub fn body() -> TextStyle {
+        super::regular(13.0)
+    }
+
+    pub fn label() -> TextStyle {
+        super::regular(12.0)
+    }
+
+    pub fn title() -> TextStyle {
+        super::strong(13.0)
+    }
 }

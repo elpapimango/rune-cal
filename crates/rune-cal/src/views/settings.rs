@@ -4,7 +4,7 @@
 use rune::tok::{radius, space};
 use crate::theme::type_;
 use rune::{Color, El, col, el, row, text};
-use rune_cal_core::settings::{CloseAction, ColorBy, FocusLoss, ProxyMode, ReminderMode, Settings, ThemeChoice};
+use rune_cal_core::settings::{CloseAction, ColorBy, FocusLoss, ProxyMode, ReminderMode, Settings, TextWeight, ThemeChoice};
 use rune_cal_core::model::Busy;
 use rune_cal_core::weeks::{FirstDay, default_numbering};
 use std::time::Duration;
@@ -29,7 +29,7 @@ fn segment(t: &Tokens, key: &'static str, label: &'static str, selected: bool, s
         .fill(if selected { t.accent } else { Color::TRANSPARENT })
         .hover(if selected { t.accent } else { t.hover })
         .on_press(move |s: &mut State| s.update_app(set))
-        .child(text(label).font(type_::LABEL).color(if selected { Color::WHITE } else { t.text }).a11y_hidden())
+        .child(text(label).font(type_::label()).color(if selected { Color::WHITE } else { t.text }).a11y_hidden())
 }
 
 /// A labelled segmented control.
@@ -37,7 +37,7 @@ fn segmented(t: &Tokens, title: &'static str, segments: Vec<El>) -> El {
     col()
         .w_full()
         .gap(space::S1)
-        .child(text(title).font(type_::LABEL).color(t.muted))
+        .child(text(title).font(type_::label()).color(t.muted))
         .child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).fill(t.bg.mix(Color::BLACK, 0.0)).border(1.0, t.border).children(segments))
 }
 
@@ -58,7 +58,7 @@ fn switch_row(t: &Tokens, key: &'static str, title: &'static str, hint: &'static
         .radius(radius::SM)
         .hover(t.hover)
         .on_press(move |s: &mut State| s.update_app(set))
-        .child(col().grow(1.0).min_w(0.0).child(text(title).font(type_::BODY).color(t.text).wrap().a11y_hidden()).child(text(hint).font(type_::LABEL).color(t.muted).wrap().a11y_hidden()))
+        .child(col().grow(1.0).min_w(0.0).child(text(title).font(type_::body()).color(t.text).wrap().a11y_hidden()).child(text(hint).font(type_::label()).color(t.muted).wrap().a11y_hidden()))
         .child(track)
 }
 
@@ -68,7 +68,7 @@ fn legend(t: &Tokens, by: ColorBy) -> El {
         return el();
     }
     let entry = |b: Busy, name: &'static str| {
-        row().gap(4.0).center_y().child(el().size(10.0, 10.0).radius(3.0).fill(Color::srgb(crate::status_color(b)))).child(text(name).font(type_::LABEL).color(t.muted))
+        row().gap(4.0).center_y().child(el().size(10.0, 10.0).radius(3.0).fill(Color::srgb(crate::status_color(b)))).child(text(name).font(type_::label()).color(t.muted))
     };
     row().w_full().gap(space::S3).child(entry(Busy::Busy, "Busy")).child(entry(Busy::Tentative, "Tentative")).child(entry(Busy::Free, "Free")).child(entry(Busy::OutOfOffice, "Away"))
 }
@@ -77,7 +77,7 @@ fn card(t: &Tokens, heading: &'static str, children: Vec<El>) -> El {
     col()
         .w_full()
         .gap(space::S1)
-        .child(text(heading).font(type_::TITLE).color(t.text).px(space::S1))
+        .child(text(heading).font(type_::title()).color(t.text).px(space::S1))
         .child(col().w_full().padding(space::S3).gap(space::S3).radius(radius::MD).fill(t.surface).border(1.0, t.border).children(children))
 }
 
@@ -101,7 +101,7 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
         .radius(radius::SM)
         .hover(t.hover)
         .on_press(|s: &mut State| s.settings_open = false)
-        .child(text("< Back").font(type_::BODY).color(t.accent).a11y_hidden());
+        .child(text("< Back").font(type_::body()).color(t.accent).a11y_hidden());
 
     let list = col()
         .w_full()
@@ -119,6 +119,15 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     segment(t, "set-theme-system", "System", a.theme == ThemeChoice::System, |a| a.theme = ThemeChoice::System),
                     segment(t, "set-theme-light", "Light", a.theme == ThemeChoice::Light, |a| a.theme = ThemeChoice::Light),
                     segment(t, "set-theme-dark", "Dark", a.theme == ThemeChoice::Dark, |a| a.theme = ThemeChoice::Dark),
+                ],
+            ),
+            segmented(
+                t,
+                "Text weight",
+                vec![
+                    segment(t, "set-weight-thin", "Thin", a.text_weight == TextWeight::Thin, |a| a.text_weight = TextWeight::Thin),
+                    segment(t, "set-weight-light", "Light", a.text_weight == TextWeight::Light, |a| a.text_weight = TextWeight::Light),
+                    segment(t, "set-weight-regular", "Regular", a.text_weight == TextWeight::Regular, |a| a.text_weight = TextWeight::Regular),
                 ],
             ),
             segmented(
@@ -168,7 +177,7 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     .border(1.0, t.border)
                     .hover(t.hover)
                     .on_press(|s: &mut State| s.sources_open = true)
-                    .child(text("Manage calendars  >").font(type_::BODY).color(t.text).a11y_hidden()),
+                    .child(text("Manage calendars  >").font(type_::body()).color(t.text).a11y_hidden()),
                 segmented(
                     t,
                     "Proxy",
@@ -281,12 +290,12 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                 }),
             ],
         ))
-        .child(text(concat!("rune-cal ", env!("CARGO_PKG_VERSION"))).key("app-version").font(type_::LABEL).color(t.muted).px(space::S1));
+        .child(text(concat!("rune-cal ", env!("CARGO_PKG_VERSION"))).key("app-version").font(type_::label()).color(t.muted).px(space::S1));
 
     col()
         .key("settings-view")
         .w_full()
         .h_full()
-        .child(row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Settings").font(type_::TITLE).color(t.text)))
+        .child(row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Settings").font(type_::title()).color(t.text)))
         .child(crate::views::scroll_page(t, "settings-scroll", "settings-scrollbar", list, s.settings_scroll, |s| &mut s.settings_scroll))
 }

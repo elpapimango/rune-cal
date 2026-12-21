@@ -2,7 +2,7 @@
 
 use rune::tok::{radius, space};
 use crate::theme::type_;
-use rune::{Color, El, TextStyle, col, el, row, text, text_input};
+use rune::{Color, El, col, el, row, text, text_input};
 use rune_cal_core::sync::palette_color;
 
 use crate::State;
@@ -26,7 +26,7 @@ fn button(t: &Tokens, key: &str, label: &str, primary: bool) -> El {
         .fill(if primary { t.accent } else { Color::TRANSPARENT })
         .border(1.0, if primary { t.accent } else { t.border })
         .hover(if primary { t.accent } else { t.hover })
-        .child(text(label.to_string()).font(type_::LABEL).color(if primary { Color::WHITE } else { t.text }).a11y_hidden())
+        .child(text(label.to_string()).font(type_::label()).color(if primary { Color::WHITE } else { t.text }).a11y_hidden())
 }
 
 pub fn sources_view(s: &State, t: &Tokens) -> El {
@@ -47,8 +47,8 @@ pub fn sources_view(s: &State, t: &Tokens) -> El {
                 s.sources_open = false;
             }
         })
-        .child(text("< Back").font(type_::BODY).color(t.accent).a11y_hidden());
-    let mut head = row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Calendars").font(type_::TITLE).color(t.text));
+        .child(text("< Back").font(type_::body()).color(t.accent).a11y_hidden());
+    let mut head = row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Calendars").font(type_::title()).color(t.text));
     if s.editor.is_none() && !s.sources.source.is_empty() {
         head = head.child(el().grow(1.0)).child(button(t, "add-calendar", "Add", true).on_press(|s: &mut State, tx: &mut Tx| {
             s.start_edit(None);
@@ -70,8 +70,8 @@ fn empty(t: &Tokens) -> El {
         .px(24.0)
         .pt(48.0)
         .gap(space::S3)
-        .child(text("No calendars yet").font(TextStyle::new(18.0, 600.0)).color(t.text))
-        .child(text("Add a calendar from its iCal address. Google, Apple and Microsoft 365 calendars can all publish one.").font(type_::BODY).color(t.muted).wrap())
+        .child(text("No calendars yet").font(crate::theme::strong(18.0)).color(t.text))
+        .child(text("Add a calendar from its iCal address. Google, Apple and Microsoft 365 calendars can all publish one.").font(type_::body()).color(t.muted).wrap())
         .child(row().child(button(t, "add-calendar", "Add a calendar", true).on_press(|s: &mut State, tx: &mut Tx| {
             s.start_edit(None);
             tx.focus("edit-name", false);
@@ -104,7 +104,7 @@ fn list(s: &State, t: &Tokens) -> El {
                 .fill(t.surface)
                 .border(1.0, t.border)
                 .child(el().size(14.0, 14.0).radius(7.0).fill(rgb(src.color.unwrap_or_else(|| palette_color(0)))).opacity(if visible { 1.0 } else { 0.3 }))
-                .child(col().grow(1.0).min_w(0.0).child(text(name).font(type_::BODY).color(if visible { t.text } else { t.muted }).wrap()).child(text(line).font(type_::LABEL).color(if failed {
+                .child(col().grow(1.0).min_w(0.0).child(text(name).font(type_::body()).color(if visible { t.text } else { t.muted }).wrap()).child(text(line).font(type_::label()).color(if failed {
                     Color::srgb(0xD13438)
                 } else {
                     t.muted
@@ -121,7 +121,7 @@ fn list(s: &State, t: &Tokens) -> El {
                         .radius(radius::SM)
                         .hover(t.hover)
                         .on_press(move |s: &mut State| s.set_source_visible(&id_vis, !visible))
-                        .child(text(if visible { "Shown" } else { "Hidden" }).font(type_::LABEL).color(t.muted).a11y_hidden()),
+                        .child(text(if visible { "Shown" } else { "Hidden" }).font(type_::label()).color(t.muted).a11y_hidden()),
                 )
                 .child(button(t, &format!("src-edit-{id}"), "Edit", false).on_press(move |s: &mut State| s.start_edit(Some(&id_edit)))),
         );
@@ -134,7 +134,7 @@ fn field(t: &Tokens, key: &'static str, label: &str, input: El) -> El {
     col()
         .w_full()
         .gap(space::S1)
-        .child(text(label.to_string()).font(type_::LABEL).color(t.muted).wrap())
+        .child(text(label.to_string()).font(type_::label()).color(t.muted).wrap())
         .child(
             row()
                 .w_full()
@@ -151,9 +151,9 @@ fn field(t: &Tokens, key: &'static str, label: &str, input: El) -> El {
 
 fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
     let adding = ed.id.is_none();
-    let style = TextStyle::new(14.0, 400.0);
+    let style = crate::theme::regular(14.0);
     let mut c = col().key("edit-form").w_full().px(space::S3).pt(space::S2).pb(24.0).gap(space::S3);
-    c = c.child(text(if adding { "Add a calendar" } else { "Edit calendar" }).font(type_::TITLE).color(t.text));
+    c = c.child(text(if adding { "Add a calendar" } else { "Edit calendar" }).font(type_::title()).color(t.text));
     if adding {
         let kinds = [("edit-kind-link", "Calendar link", false, false), ("edit-kind-caldav", "CalDAV account", true, false), ("edit-kind-rss", "News feed", false, true)].into_iter().map(
             |(key, label, caldav, rss)| {
@@ -177,7 +177,7 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
                             e.error = None;
                         }
                     })
-                    .child(text(label).font(type_::LABEL).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
+                    .child(text(label).font(type_::label()).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
             },
         );
         c = c.child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).border(1.0, t.border).children(kinds));
@@ -217,13 +217,13 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
                     e.poll = p;
                 }
             })
-            .child(text(p.label()).font(type_::LABEL).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
+            .child(text(p.label()).font(type_::label()).color(if on { Color::WHITE } else { t.text }).a11y_hidden())
     });
     c = c.child(
         col()
             .w_full()
             .gap(space::S1)
-            .child(text("Check for changes every").font(type_::LABEL).color(t.muted))
+            .child(text("Check for changes every").font(type_::label()).color(t.muted))
             .child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).border(1.0, t.border).children(polls)),
     );
     let swatches = (0..8).map(|n| {
@@ -244,9 +244,9 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
                 }
             })
     });
-    c = c.child(col().w_full().gap(space::S1).child(text("Colour").font(type_::LABEL).color(t.muted)).child(row().w_full().gap(space::S2).children(swatches)));
+    c = c.child(col().w_full().gap(space::S1).child(text("Colour").font(type_::label()).color(t.muted)).child(row().w_full().gap(space::S2).children(swatches)));
     if let Some(err) = &ed.error {
-        c = c.child(text(err.clone()).key("edit-error").font(type_::LABEL).color(Color::srgb(0xD13438)).wrap());
+        c = c.child(text(err.clone()).key("edit-error").font(type_::label()).color(Color::srgb(0xD13438)).wrap());
     }
     let mut actions = row().w_full().gap(space::S2).child(button(t, "edit-save", "Save", true).on_press(|s: &mut State| {
         let _ = s.save_edit();

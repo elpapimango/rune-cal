@@ -17,6 +17,8 @@ fn window_options() -> WindowOptions {
     {
         use rune_cal::placement::win;
         win::make_dpi_aware();
+        // Placed again once it has focus, when its frame can be measured.
+        rune_cal::window_state::mark_hidden();
         let k = win::scale();
         // The size it was last left at, if sensible.
         let size = State::default_settings_path()
