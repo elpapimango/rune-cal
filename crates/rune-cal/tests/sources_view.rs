@@ -161,3 +161,63 @@ fn a_news_feed_source_is_saved_with_the_rss_kind() {
     assert_eq!(s.sources.source[0].kind, "rss");
     assert_eq!(store.get(&s.sources.source[0].to_config().secret_key).as_deref(), Some("https://example.invalid/feed.xml"));
 }
+
+#[test]
+fn the_name_and_address_fields_take_a_click_and_text() {
+    for (w, h, scale) in [(420.0, 720.0, 1.0), (420.0, 720.0, 1.25), (340.0, 480.0, 1.5), (600.0, 900.0, 2.0)] {
+        let mut s = base();
+        s.sources_open = true;
+        let mut rt = Runtime::new(s, view, (w, h), Env { system_dark: true, scale });
+        rt.frame(1.0 / 60.0);
+        press(&mut rt, "add-calendar");
+        press(&mut rt, "edit-name");
+        rt.paste("Work");
+        rt.frame(1.0 / 60.0);
+        press(&mut rt, "edit-url");
+        rt.paste("https://example.com/a.ics");
+        rt.frame(1.0 / 60.0);
+        assert_eq!((rt.state.edit_name.text.as_str(), rt.state.edit_url.text.as_str()), ("Work", "https://example.com/a.ics"), "at {w}x{h} x{scale}");
+    }
+}
+
+#[test]
+fn the_name_field_has_the_keyboard_as_soon_as_the_form_opens() {
+    let mut s = base();
+    s.sources_open = true;
+    let mut rt = runtime(s);
+    press(&mut rt, "add-calendar");
+    for _ in 0..10 {
+        rt.frame(1.0 / 60.0);
+    }
+    rt.paste("Work");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.edit_name.text, "Work");
+}
+
+#[test]
+fn a_click_anywhere_in_the_address_box_focuses_it() {
+    let mut s = base();
+    s.sources_open = true;
+    let mut rt = runtime(s);
+    press(&mut rt, "add-calendar");
+    let (_, y) = rt.find("edit-url").unwrap();
+    for (x, y) in [(20.0, y), (400.0, y), (200.0, y - 14.0), (200.0, y + 14.0)] {
+        press(&mut rt, "edit-name");
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+        let before = rt.state.edit_url.text.len();
+        rt.paste("a");
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.edit_url.text.len() > before, "click at {x},{y} did not reach the address");
+    }
+}
+
+#[test]
+fn the_address_is_shown_as_typed_and_the_password_is_not() {
+    let mut s = base();
+    s.sources_open = true;
+    s.start_edit(None);
+    assert!(!s.edit_url.is_secure());
+    assert!(s.edit_password.is_secure());
+}

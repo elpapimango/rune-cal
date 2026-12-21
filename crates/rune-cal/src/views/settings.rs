@@ -2,7 +2,7 @@
 //! fills the width, or a switch row.
 
 use rune::tok::{radius, space, type_};
-use rune::{Color, El, ScrollSpec, col, el, row, text};
+use rune::{Color, El, col, el, row, text};
 use rune_cal_core::settings::{CloseAction, ColorBy, FocusLoss, ProxyMode, ReminderMode, Settings, ThemeChoice};
 use rune_cal_core::model::Busy;
 use rune_cal_core::weeks::{FirstDay, default_numbering};
@@ -57,7 +57,7 @@ fn switch_row(t: &Tokens, key: &'static str, title: &'static str, hint: &'static
         .radius(radius::SM)
         .hover(t.hover)
         .on_press(move |s: &mut State| s.update_app(set))
-        .child(col().grow(1.0).min_w(0.0).child(text(title).font(type_::BODY).color(t.text).a11y_hidden()).child(text(hint).font(type_::LABEL).color(t.muted).a11y_hidden()))
+        .child(col().grow(1.0).min_w(0.0).child(text(title).font(type_::BODY).color(t.text).wrap().a11y_hidden()).child(text(hint).font(type_::LABEL).color(t.muted).wrap().a11y_hidden()))
         .child(track)
 }
 
@@ -279,12 +279,13 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                     a.reminder_rules.at_start = !a.reminder_rules.at_start
                 }),
             ],
-        ));
+        ))
+        .child(text(concat!("rune-cal ", env!("CARGO_PKG_VERSION"))).key("app-version").font(type_::LABEL).color(t.muted).px(space::S1));
 
     col()
         .key("settings-view")
         .w_full()
         .h_full()
         .child(row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Settings").font(type_::TITLE).color(t.text)))
-        .child(col().key("settings-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(list))
+        .child(crate::views::scroll_page(t, "settings-scroll", "settings-scrollbar", list, s.settings_scroll, |s| &mut s.settings_scroll))
 }

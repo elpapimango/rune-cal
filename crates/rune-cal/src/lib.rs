@@ -94,11 +94,14 @@ pub struct State {
     pub manager: Option<SourceManager>,
     pub sources: SourcesFile,
     pub sources_path: Option<std::path::PathBuf>,
+    /// Scroll position of the settings and calendar screens: offset, range, visible height.
+    pub settings_scroll: [f32; 3],
+    pub sources_scroll: [f32; 3],
     /// The calendars screen (opened from the settings), and its add/edit form.
     pub sources_open: bool,
     pub editor: Option<sources_state::Editor>,
     pub edit_name: TextEdit,
-    /// The address is a secret: masked, and never written anywhere but the credential store.
+    /// The address is a secret: shown only while typed, and kept only in the credential store.
     pub edit_url: TextEdit,
     /// CalDAV form: the account's user name and password (an app-specific password for iCloud).
     pub edit_user: TextEdit,
@@ -151,9 +154,11 @@ impl State {
             sources: SourcesFile::default(),
             sources_path: None,
             sources_open: false,
+            settings_scroll: [0.0; 3],
+            sources_scroll: [0.0; 3],
             editor: None,
             edit_name: TextEdit::new(""),
-            edit_url: TextEdit::default().secure(),
+            edit_url: TextEdit::new(""),
             edit_user: TextEdit::new(""),
             edit_password: TextEdit::default().secure(),
             status_fp: 0,

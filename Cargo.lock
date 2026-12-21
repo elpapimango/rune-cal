@@ -560,7 +560,7 @@ source = "git+https://github.com/anomalyco/rune?rev=e4fb82817c21cc588fb3e358fd97
 
 [[package]]
 name = "rune-cal"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "rune",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "rune-cal-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "quick-xml",

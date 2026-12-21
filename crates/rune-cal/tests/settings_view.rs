@@ -191,3 +191,17 @@ fn colour_and_proxy_choices_are_applied_and_saved() {
     let saved = Settings::load(&path);
     assert_eq!((saved.color_by, saved.proxy), (ColorBy::Calendar, ProxyMode::None));
 }
+
+#[test]
+fn a_scrollbar_shows_only_when_there_is_more_to_see() {
+    for (h, expected) in [(600.0, true), (2400.0, false)] {
+        let mut s = state(None);
+        s.settings_open = true;
+        let mut rt = Runtime::new(s, view, (420.0, h), Env { system_dark: true, scale: 1.0 });
+        for _ in 0..5 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert_eq!(rt.find("settings-scrollbar").is_some(), expected, "window height {h}");
+        assert!(rt.find("app-version").is_some());
+    }
+}

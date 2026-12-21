@@ -132,7 +132,7 @@ impl State {
 
     pub fn start_edit(&mut self, id: Option<&str>) {
         self.edit_name = TextEdit::new("");
-        self.edit_url = TextEdit::default().secure();
+        self.edit_url = TextEdit::new("");
         self.edit_user = TextEdit::new("");
         self.edit_password = TextEdit::default().secure();
         self.editor = Some(match id.and_then(|id| self.sources.source.iter().find(|s| s.id == id)) {
@@ -154,7 +154,7 @@ impl State {
     pub fn cancel_edit(&mut self) {
         self.editor = None;
         self.edit_name = TextEdit::new("");
-        self.edit_url = TextEdit::default().secure();
+        self.edit_url = TextEdit::new("");
         self.edit_user = TextEdit::new("");
         self.edit_password = TextEdit::default().secure();
     }

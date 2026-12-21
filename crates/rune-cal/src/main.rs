@@ -77,13 +77,17 @@ fn main() {
     // The release build is a windowed program (no console of its own); when run from a terminal
     // for `--snap` or `--print-taskbar-icon`, print into that terminal.
     #[cfg(windows)]
-    if std::env::args().any(|a| a == "--snap" || a == "--print-taskbar-icon" || a == "--print-proxy") {
+    if std::env::args().any(|a| a == "--snap" || a == "--print-taskbar-icon" || a == "--print-proxy" || a == "--version") {
         unsafe { windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS) };
     }
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--print-taskbar-icon") {
         rune_cal::placement::win::make_dpi_aware();
         println!("{:?}", rune_cal::placement::win::taskbar_icon());
+        return;
+    }
+    if std::env::args().any(|a| a == "--version") {
+        println!("rune-cal {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     // Shows which proxy an address would go through (to sort out a company network).
@@ -131,6 +135,9 @@ fn main() {
         ..AppSpec::new("rune-cal", (420.0, 720.0), initial_state, view)
     };
     rune::set_app_id("dev.runecal.app");
+    // The window (title area, taskbar preview, Alt+Tab) shows the icon built into the program.
+    #[cfg(windows)]
+    rune::set_app_icon_resource(1);
     if !std::env::args().any(|a| a == "--fake" || a == "--snap") {
         rune_cal::toast::register();
     }

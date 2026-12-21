@@ -1,12 +1,13 @@
 //! The calendars screen: the list of sources, and the form to add or change one.
 
 use rune::tok::{radius, space, type_};
-use rune::{Color, El, ScrollSpec, TextStyle, col, el, row, text, text_input};
+use rune::{Color, El, TextStyle, col, el, row, text, text_input};
 use rune_cal_core::sync::palette_color;
 
 use crate::State;
 use crate::sources_state::{Editor, PollChoice};
 use crate::theme::Tokens;
+use rune::Tx;
 
 fn rgb(c: u32) -> Color {
     Color::srgb(c)
@@ -48,14 +49,17 @@ pub fn sources_view(s: &State, t: &Tokens) -> El {
         .child(text("< Back").font(type_::BODY).color(t.accent).a11y_hidden());
     let mut head = row().w_full().px(space::S2).py(space::S1).center_y().gap(space::S2).child(back).child(text("Calendars").font(type_::TITLE).color(t.text));
     if s.editor.is_none() && !s.sources.source.is_empty() {
-        head = head.child(el().grow(1.0)).child(button(t, "add-calendar", "Add", true).on_press(|s: &mut State| s.start_edit(None)));
+        head = head.child(el().grow(1.0)).child(button(t, "add-calendar", "Add", true).on_press(|s: &mut State, tx: &mut Tx| {
+            s.start_edit(None);
+            tx.focus("edit-name", false);
+        }));
     }
     let body = match &s.editor {
         Some(ed) => form(s, t, ed),
         None if s.sources.source.is_empty() => empty(t),
         None => list(s, t),
     };
-    col().key("sources-view").w_full().h_full().child(head).child(col().key("sources-scroll").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false }).child(body))
+    col().key("sources-view").w_full().h_full().child(head).child(crate::views::scroll_page(t, "sources-scroll", "sources-scrollbar", body, s.sources_scroll, |s| &mut s.sources_scroll))
 }
 
 fn empty(t: &Tokens) -> El {
@@ -66,8 +70,11 @@ fn empty(t: &Tokens) -> El {
         .pt(48.0)
         .gap(space::S3)
         .child(text("No calendars yet").font(TextStyle::new(18.0, 700.0)).color(t.text))
-        .child(text("Add a calendar from its iCal address. Google, Apple and Microsoft 365 calendars can all publish one.").font(type_::BODY).color(t.muted))
-        .child(row().child(button(t, "add-calendar", "Add a calendar", true).on_press(|s: &mut State| s.start_edit(None))))
+        .child(text("Add a calendar from its iCal address. Google, Apple and Microsoft 365 calendars can all publish one.").font(type_::BODY).color(t.muted).wrap())
+        .child(row().child(button(t, "add-calendar", "Add a calendar", true).on_press(|s: &mut State, tx: &mut Tx| {
+            s.start_edit(None);
+            tx.focus("edit-name", false);
+        })))
 }
 
 fn list(s: &State, t: &Tokens) -> El {
@@ -96,11 +103,11 @@ fn list(s: &State, t: &Tokens) -> El {
                 .fill(t.surface)
                 .border(1.0, t.border)
                 .child(el().size(14.0, 14.0).radius(7.0).fill(rgb(src.color.unwrap_or_else(|| palette_color(0)))).opacity(if visible { 1.0 } else { 0.3 }))
-                .child(col().grow(1.0).min_w(0.0).child(text(name).font(type_::BODY).color(if visible { t.text } else { t.muted })).child(text(line).font(type_::LABEL).color(if failed {
+                .child(col().grow(1.0).min_w(0.0).child(text(name).font(type_::BODY).color(if visible { t.text } else { t.muted }).wrap()).child(text(line).font(type_::LABEL).color(if failed {
                     Color::srgb(0xD13438)
                 } else {
                     t.muted
-                })))
+                }).wrap()))
                 .child(
                     el().key(format!("src-vis-{id}"))
                         .role("switch")
@@ -121,12 +128,24 @@ fn list(s: &State, t: &Tokens) -> El {
     c
 }
 
-fn field(t: &Tokens, label: &str, input: El) -> El {
+/// A labelled box around the input keyed `key`; a press anywhere in the box gives it the keyboard.
+fn field(t: &Tokens, key: &'static str, label: &str, input: El) -> El {
     col()
         .w_full()
         .gap(space::S1)
-        .child(text(label.to_string()).font(type_::LABEL).color(t.muted))
-        .child(row().w_full().px(space::S3).min_h(36.0).center_y().radius(radius::SM).border(1.0, t.border).fill(t.surface).child(input.grow(1.0).min_w(0.0)))
+        .child(text(label.to_string()).font(type_::LABEL).color(t.muted).wrap())
+        .child(
+            row()
+                .w_full()
+                .px(space::S3)
+                .min_h(36.0)
+                .center_y()
+                .radius(radius::SM)
+                .border(1.0, t.border)
+                .fill(t.surface)
+                .on_press(move |_: &mut State, tx: &mut Tx| tx.focus(key, false))
+                .child(input.key(key).label(label.to_string()).grow(1.0).min_w(0.0)),
+        )
 }
 
 fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
@@ -162,20 +181,21 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
         );
         c = c.child(row().w_full().padding(2.0).gap(2.0).radius(radius::MD).border(1.0, t.border).children(kinds));
     }
-    c = c.child(field(t, "Name (optional)", text_input(&s.edit_name, style).key("edit-name").single_line().on_edit(|s: &mut State| &mut s.edit_name)));
+    c = c.child(field(t, "edit-name", "Name (optional)", text_input(&s.edit_name, style).single_line().on_edit(|s: &mut State| &mut s.edit_name)));
     c = c.child(field(
         t,
+        "edit-url",
         match (ed.caldav, adding) {
             (false, true) => "Address (https:// or webcal://)",
             (false, false) => "Address (saved; type a new one to replace it)",
             (true, true) => "Server address (https://...)",
             (true, false) => "Server address (saved; fill all three to replace)",
         },
-        text_input(&s.edit_url, style).key("edit-url").single_line().on_edit(|s: &mut State| &mut s.edit_url),
+        text_input(&s.edit_url, style).single_line().on_edit(|s: &mut State| &mut s.edit_url),
     ));
     if ed.caldav {
-        c = c.child(field(t, "User name", text_input(&s.edit_user, style).key("edit-user").single_line().on_edit(|s: &mut State| &mut s.edit_user)));
-        c = c.child(field(t, "Password (app-specific for iCloud)", text_input(&s.edit_password, style).key("edit-password").single_line().on_edit(|s: &mut State| &mut s.edit_password)));
+        c = c.child(field(t, "edit-user", "User name", text_input(&s.edit_user, style).single_line().on_edit(|s: &mut State| &mut s.edit_user)));
+        c = c.child(field(t, "edit-password", "Password (app-specific for iCloud)", text_input(&s.edit_password, style).single_line().on_edit(|s: &mut State| &mut s.edit_password)));
     }
     let polls = PollChoice::ALL.iter().map(|&p| {
         let on = ed.poll == p;
@@ -225,7 +245,7 @@ fn form(s: &State, t: &Tokens, ed: &Editor) -> El {
     });
     c = c.child(col().w_full().gap(space::S1).child(text("Colour").font(type_::LABEL).color(t.muted)).child(row().w_full().gap(space::S2).children(swatches)));
     if let Some(err) = &ed.error {
-        c = c.child(text(err.clone()).key("edit-error").font(type_::LABEL).color(Color::srgb(0xD13438)));
+        c = c.child(text(err.clone()).key("edit-error").font(type_::LABEL).color(Color::srgb(0xD13438)).wrap());
     }
     let mut actions = row().w_full().gap(space::S2).child(button(t, "edit-save", "Save", true).on_press(|s: &mut State| {
         let _ = s.save_edit();
