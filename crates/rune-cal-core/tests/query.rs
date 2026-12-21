@@ -29,7 +29,7 @@ fn manager(dir: &std::path::Path, feeds: &[(&str, &str)]) -> SourceManager {
     SourceManager::new(cfgs, Box::new(InMemoryStore::default()), dir.to_path_buf(), None)
 }
 
-const WORK: &str = "BEGIN:VEVENT\nUID:w1\nSUMMARY:Budget review\nLOCATION:Room 12\nORGANIZER;CN=Sam Example:mailto:e@example.com\nDESCRIPTION:Quarterly numbers\nDTSTART:20261221T150000Z\nDTEND:20261221T160000Z\nEND:VEVENT\nBEGIN:VEVENT\nUID:w2\nSUMMARY:Standup\nDTSTART:20261221T130000Z\nDTEND:20261221T133000Z\nEND:VEVENT\n";
+const WORK: &str = "BEGIN:VEVENT\nUID:w1\nSUMMARY:Budget review\nLOCATION:Room 12\nORGANIZER;CN=Sam Example:mailto:sam@example.com\nDESCRIPTION:Quarterly numbers\nDTSTART:20261221T150000Z\nDTEND:20261221T160000Z\nEND:VEVENT\nBEGIN:VEVENT\nUID:w2\nSUMMARY:Standup\nDTSTART:20261221T130000Z\nDTEND:20261221T133000Z\nEND:VEVENT\n";
 const HOME: &str = "BEGIN:VEVENT\nUID:h1\nSUMMARY:Dentist\nDTSTART:20261221T140000Z\nDTEND:20261221T150000Z\nEND:VEVENT\n";
 const DAY: (&str, &str) = ("2026-12-21T00:00:00Z", "2026-12-22T00:00:00Z");
 

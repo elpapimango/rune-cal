@@ -55,7 +55,7 @@ using Rune is part of the point.
   rewritten). Rune is pre-release and its API may change; pin and bump
   deliberately. Its rust-toolchain pins 1.99.1; the owner has 1.100.
 - Windows: MSVC toolchain.
-- New standalone git repo at `rune-cal`, separate from
+- New standalone git repo at a new `rune-cal` directory, separate from
   retroclawd and the other folders in that workspace.
 
 ## The owner's work calendar (checked 2026-12-20)

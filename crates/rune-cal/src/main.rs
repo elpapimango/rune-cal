@@ -34,7 +34,19 @@ fn window_options() -> WindowOptions {
 /// never reads the owner's calendars, so one can be shared.
 fn initial_state() -> State {
     let fake = std::env::args().any(|a| a == "--fake" || a == "--snap");
-    let Some(dir) = State::default_data_dir().filter(|_| !fake) else { return State::default() };
+    let Some(dir) = State::default_data_dir().filter(|_| !fake) else {
+        let mut s = State::default();
+        // `--theme dark|light` picks the colours of a screenshot or a `--fake` window.
+        let args: Vec<String> = std::env::args().collect();
+        if let Some(t) = args.windows(2).find(|w| w[0] == "--theme").map(|w| w[1].as_str()) {
+            s.app.theme = match t {
+                "dark" => rune_cal_core::settings::ThemeChoice::Dark,
+                "light" => rune_cal_core::settings::ThemeChoice::Light,
+                _ => s.app.theme,
+            };
+        }
+        return s;
+    };
     let now = jiff::Zoned::now();
     #[cfg(windows)]
     let secrets: Box<dyn rune_cal_core::secrets::SecretStore> = Box::new(rune_cal_core::secrets::WindowsCredentialStore);

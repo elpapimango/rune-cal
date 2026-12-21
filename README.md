@@ -1,12 +1,26 @@
 # rune-cal
 
-A read-only calendar panel for Windows 11, built with [Rune](https://github.com/anomalyco/rune).
+A read-only calendar panel for Windows 11, built with [Rune](https://github.com/anomalyco/rune) (GPU-rendered, pre-release).
+It is modelled on the Microsoft 365 Calendar companion: a small window you open from the taskbar to see
+your day, week, month or agenda. It shows calendars from iCal links, CalDAV accounts and RSS/Atom feeds, and never
+edits them.
+
+| | Dark | Light |
+|---|---|---|
+| Day | ![Day, dark](docs/screenshots/day-dark.png) | ![Day, light](docs/screenshots/day-light.png) |
+| Week | ![Week, dark](docs/screenshots/week-dark.png) | ![Week, light](docs/screenshots/week-light.png) |
+| Month | ![Month, dark](docs/screenshots/month-dark.png) | ![Month, light](docs/screenshots/month-light.png) |
+| Agenda | ![Agenda, dark](docs/screenshots/agenda-dark.png) | ![Agenda, light](docs/screenshots/agenda-light.png) |
+| Settings | ![Settings, dark](docs/screenshots/settings-dark.png) | ![Settings, light](docs/screenshots/settings-light.png) |
+
+(The screenshots use made-up sample events, rendered with `--snap`.)
+
 Design: `docs/superpowers/specs/`. Plan: `docs/superpowers/plans/`.
 
 ## Build and run
 
     cargo run -p rune-cal                         # open the window
-    cargo run -p rune-cal -- --snap snaps/a.png   # render headless to a PNG
+    cargo run -p rune-cal -- --snap snaps/a.png   # render headless to a PNG (add --scale 1 --theme dark|light)
     cargo run -p rune-cal -- --tree snaps/t.json  # dump the element tree
     cargo test --workspace
 
@@ -71,3 +85,7 @@ Render a screen headless: `cargo run -p rune-cal -- --snap snaps/x.png [--scene 
 - [ ] start with Windows: toggle the switch, check the Run key, sign out and in
 - [ ] CalDAV against iCloud or Nextcloud with a real account
 - [ ] adding the real Microsoft 365 link in the app (never put it in the repo, a config file or a log)
+
+## License
+
+[MIT](LICENSE)
