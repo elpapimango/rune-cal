@@ -188,7 +188,13 @@ impl State {
     /// Changes a setting, applies it to the views and writes the file.
     pub fn update_app(&mut self, f: impl FnOnce(&mut Settings)) {
         let before = self.app.start_with_windows;
+        let top_before = self.app.always_on_top;
         f(&mut self.app);
+        #[cfg(windows)]
+        if self.app.always_on_top != top_before {
+            placement::win::set_foreground_topmost(self.pinned || self.app.always_on_top);
+        }
+        let _ = top_before;
         if self.app.start_with_windows != before
             && let Some((key, exe)) = &self.autostart
             && let Err(e) = autostart::apply(key.as_ref(), self.app.start_with_windows, exe)
@@ -439,6 +445,8 @@ pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bo
     use rune::WindowEvent as W;
     match ev {
         W::Focused(true) => {
+            #[cfg(windows)]
+            placement::win::set_foreground_topmost(s.pinned || s.app.always_on_top);
             // Win+1 or a taskbar click on a panel that just minimized itself for losing focus:
             // that press meant "close", so stay closed.
             if window_state::just_minimized_by_focus_loss() {

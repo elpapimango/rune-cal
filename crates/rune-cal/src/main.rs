@@ -1,4 +1,5 @@
 //! `cargo run -p rune-cal` opens the window; `-- --snap out.png` renders it headless.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use rune::{App, AppHandle, AppSpec, ColorScheme, Titlebar, Tray, TrayEvent, TrayIcon, TraySpec, WindowBackdrop, WindowOptions};
 use rune_cal::{State, ViewKind, on_close_request, on_key, on_window_event, poll, view};
@@ -56,6 +57,12 @@ fn initial_state() -> State {
 }
 
 fn main() {
+    // The release build is a windowed program (no console of its own); when run from a terminal
+    // for `--snap` or `--print-taskbar-icon`, print into that terminal.
+    #[cfg(windows)]
+    if std::env::args().any(|a| a == "--snap" || a == "--print-taskbar-icon") {
+        unsafe { windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS) };
+    }
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--print-taskbar-icon") {
         rune_cal::placement::win::make_dpi_aware();

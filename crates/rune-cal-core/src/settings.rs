@@ -70,6 +70,8 @@ pub struct Settings {
     pub show_weekends: bool,
     pub open_teams_zoom_in_app: bool,
     pub start_with_windows: bool,
+    /// Keeps the window above all others.
+    pub always_on_top: bool,
     pub reminder_rules: ReminderRules,
     pub reminder_mode: ReminderMode,
 }
@@ -90,6 +92,7 @@ impl Default for Settings {
             show_weekends: false,
             open_teams_zoom_in_app: true,
             start_with_windows: false,
+            always_on_top: true,
             reminder_rules: ReminderRules::default(),
             reminder_mode: ReminderMode::Calendar,
         }
@@ -115,6 +118,7 @@ struct Raw {
     show_weekends: bool,
     open_teams_zoom_in_app: bool,
     start_with_windows: bool,
+    always_on_top: bool,
     reminder_rules: ReminderRules,
     reminder_mode: ReminderMode,
 }
@@ -141,6 +145,7 @@ impl From<&Settings> for Raw {
             show_weekends: s.show_weekends,
             open_teams_zoom_in_app: s.open_teams_zoom_in_app,
             start_with_windows: s.start_with_windows,
+            always_on_top: s.always_on_top,
             reminder_rules: s.reminder_rules.clone(),
             reminder_mode: s.reminder_mode,
         }
@@ -166,6 +171,7 @@ impl From<Raw> for Settings {
             show_weekends: r.show_weekends,
             open_teams_zoom_in_app: r.open_teams_zoom_in_app,
             start_with_windows: r.start_with_windows,
+            always_on_top: r.always_on_top,
             reminder_rules: r.reminder_rules,
             reminder_mode: r.reminder_mode,
         }

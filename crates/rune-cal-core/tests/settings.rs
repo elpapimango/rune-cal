@@ -34,6 +34,7 @@ fn roundtrip_through_toml() {
     s.all_day_hours = true;
     s.show_weekends = true;
     s.start_with_windows = true;
+    s.always_on_top = false;
     s.save(&path).unwrap();
     assert_eq!(Settings::load(&path), s);
 }
@@ -88,4 +89,13 @@ fn reminder_mode_defaults_to_the_calendars_own_and_round_trips() {
     assert_eq!(Settings::load(&path).reminder_mode, ReminderMode::Off);
     std::fs::write(&path, "poll_minutes = 15\n").unwrap();
     assert_eq!(Settings::load(&path).reminder_mode, ReminderMode::Calendar, "an older file has no mode");
+}
+
+#[test]
+fn always_on_top_defaults_to_on_and_an_old_file_keeps_it() {
+    assert!(Settings::default().always_on_top);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    std::fs::write(&path, "poll_minutes = 10\n").unwrap();
+    assert!(Settings::load(&path).always_on_top);
 }

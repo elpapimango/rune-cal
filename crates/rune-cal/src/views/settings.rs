@@ -175,6 +175,7 @@ pub fn settings_view(s: &State, t: &Tokens) -> El {
                 switch_row(t, "set-teams-zoom", "Open Teams and Zoom in their apps", "Off opens meeting links in the browser", a.open_teams_zoom_in_app, |a| {
                     a.open_teams_zoom_in_app = !a.open_teams_zoom_in_app
                 }),
+                switch_row(t, "set-always-on-top", "Always on top", "Keeps the window above all other windows", a.always_on_top, |a| a.always_on_top = !a.always_on_top),
                 switch_row(t, "set-start-windows", "Start with Windows", "Starts minimized when you sign in", a.start_with_windows, |a| a.start_with_windows = !a.start_with_windows),
                 segmented(
                     t,

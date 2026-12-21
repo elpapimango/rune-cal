@@ -40,7 +40,7 @@ fn titlebar(cs: &ChromeState) -> El {
         .on_press(|s: &mut State| {
             s.pinned = !s.pinned;
             #[cfg(windows)]
-            crate::placement::win::set_foreground_topmost(s.pinned);
+            crate::placement::win::set_foreground_topmost(s.pinned || s.app.always_on_top);
         })
         .child(text("Pin").font(type_::LABEL).color(if cs.pinned { t.accent } else { t.muted }).a11y_hidden());
     let menu = el()
