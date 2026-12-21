@@ -438,6 +438,16 @@ pub fn on_close_request(s: &mut State, tx: &mut Tx) -> rune::CloseResponse {
 pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bool {
     use rune::WindowEvent as W;
     match ev {
+        W::Focused(true) => {
+            // Win+1 or a taskbar click on a panel that just minimized itself for losing focus:
+            // that press meant "close", so stay closed.
+            if window_state::just_minimized_by_focus_loss() {
+                tx.minimize();
+            } else if window_state::take_needs_place() {
+                #[cfg(windows)]
+                placement::win::move_foreground_above_taskbar();
+            }
+        }
         W::Focused(false) => {
             s.close_popups();
             if window_state::on_event(&s.window_state(), window_state::Event::FocusLost) == window_state::Action::Minimize {
@@ -450,6 +460,7 @@ pub fn on_window_event(s: &mut State, ev: &rune::WindowEvent, tx: &mut Tx) -> bo
             (g.x, g.y) = (*x, *y);
             s.geometry_changed_at = Some(Timestamp::now());
         }
+        W::Resized { width: 0, .. } | W::Resized { height: 0, .. } => window_state::mark_hidden(),
         W::Resized { width, height } if *width >= 200 && *height >= 200 => {
             let g = s.geometry.get_or_insert(window_state::Geometry { x: 0, y: 0, w: 0, h: 0 });
             (g.w, g.h) = (*width as i32, *height as i32);

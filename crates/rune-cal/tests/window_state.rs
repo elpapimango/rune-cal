@@ -38,3 +38,12 @@ fn saved_geometry_is_kept_only_if_it_is_on_a_screen() {
     assert_eq!(usable(Geometry { x: 5000, y: 100, w: 420, h: 720 }, work), None, "off screen: use first-run placement");
     assert_eq!(usable(Geometry { x: -300, y: 100, w: 420, h: 720 }, work).map(|g| g.x), Some(-300), "partly visible is fine");
 }
+
+#[test]
+fn a_hidden_window_is_placed_once_when_it_comes_back() {
+    use rune_cal::window_state::{mark_hidden, take_needs_place};
+    assert!(!take_needs_place());
+    mark_hidden();
+    assert!(take_needs_place());
+    assert!(!take_needs_place());
+}

@@ -66,7 +66,7 @@ impl Geometry {
 }
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static FOCUS_MINIMIZED_AT: AtomicI64 = AtomicI64::new(0);
@@ -86,6 +86,19 @@ pub fn just_minimized_by_focus_loss() -> bool {
     now_ms() - FOCUS_MINIMIZED_AT.load(Ordering::Relaxed) < 400
 }
 
+static NEEDS_PLACE: AtomicBool = AtomicBool::new(false);
+
+/// The window is hidden or minimized: the next time it is shown it goes back above the taskbar
+/// button, wherever Windows would restore it (Win+1 restores it where it was).
+pub fn mark_hidden() {
+    NEEDS_PLACE.store(true, Ordering::Relaxed);
+}
+
+/// True once per hiding: the window has just come back and should be placed.
+pub fn take_needs_place() -> bool {
+    NEEDS_PLACE.swap(false, Ordering::Relaxed)
+}
+
 pub fn geometry_path(settings_path: &std::path::Path) -> Option<PathBuf> {
     settings_path.parent().map(|d| d.join("window.txt"))
 }
@@ -98,4 +111,14 @@ pub fn save_geometry(settings_path: &std::path::Path, g: Geometry) {
     if let Some(p) = geometry_path(settings_path) {
         let _ = std::fs::write(p, g.to_line());
     }
+}
+
+/// The panel's size in physical pixels: as last left, else the default at this screen's scale.
+pub fn panel_size() -> (i32, i32) {
+    #[cfg(windows)]
+    let k = crate::placement::win::scale();
+    #[cfg(not(windows))]
+    let k = 1.0;
+    let saved = crate::State::default_settings_path().and_then(|p| load_geometry(&p)).filter(|g| g.w >= 340 && g.h >= 480);
+    saved.map_or(((420.0 * k) as i32, (720.0 * k) as i32), |g| (g.w, g.h))
 }

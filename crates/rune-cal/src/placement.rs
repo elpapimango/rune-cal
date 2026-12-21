@@ -82,6 +82,31 @@ pub mod win {
         }
     }
 
+    /// Where the panel goes now: above the taskbar button (else under the pointer if that is on
+    /// the taskbar, else centred), as `(x, y, width, height)` in physical pixels.
+    pub fn panel_placement(size: (i32, i32)) -> Option<(i32, i32, i32, i32)> {
+        let work = work_area()?;
+        let k = scale();
+        let anchor = taskbar_icon().map(|r| ((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or_else(cursor);
+        Some(super::place(work, anchor, size, (12.0 * k) as i32))
+    }
+
+    /// Moves the foreground window (ours, just after it took focus) above the taskbar button,
+    /// keeping its size.
+    pub fn move_foreground_above_taskbar() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            if hwnd.is_null() || GetWindowRect(hwnd, &mut r) == 0 {
+                return;
+            }
+            if let Some((x, y, ..)) = panel_placement((r.right - r.left, r.bottom - r.top)) {
+                SetWindowPos(hwnd, std::ptr::null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+    }
+
     /// Keeps the foreground window (ours, when its pin button was just pressed) above others.
     pub fn set_foreground_topmost(on: bool) {
         use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};

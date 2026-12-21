@@ -4,23 +4,25 @@ use rune::{App, AppHandle, AppSpec, ColorScheme, Titlebar, Tray, TrayEvent, Tray
 use rune_cal::{State, ViewKind, on_close_request, on_key, on_window_event, poll, view};
 use rune_cal_core::weeks::{FirstDay, WeekNumbering};
 
-/// Opens above the taskbar (centred on the pointer when launched from the taskbar button).
+/// Opens above the taskbar button (never at a remembered position: where it last stood is not
+/// where the button is now). Started with `--minimized` it is not created visible at all.
 fn window_options() -> WindowOptions {
-    let base = WindowOptions::default().transparent(true).min_size((340.0, 480.0));
+    let mut base = WindowOptions::default().transparent(true).min_size((340.0, 480.0));
+    if std::env::args().any(|a| a == "--minimized") {
+        base.visible = false;
+        rune_cal::window_state::mark_hidden();
+    }
     #[cfg(windows)]
     {
-        use rune_cal::placement::{place, win};
+        use rune_cal::placement::win;
         win::make_dpi_aware();
-        if let Some(work) = win::work_area() {
-            let k = win::scale();
-            let size = ((420.0 * k) as i32, (720.0 * k) as i32);
-            // Where the window was last left, if that is still on a screen.
-            if let Some(g) = State::default_settings_path().and_then(|p| rune_cal::window_state::load_geometry(&p)).and_then(|g| rune_cal::window_state::usable(g, work)) {
-                return base.position((g.x, g.y)).physical_size((g.w as u32, g.h as u32));
-            }
-            // Prefer the taskbar button's own position; the pointer only if it is on the taskbar.
-            let anchor = win::taskbar_icon().map(|r| ((r.left + r.right) / 2, (r.top + r.bottom) / 2)).or_else(win::cursor);
-            let (x, y, w, h) = place(work, anchor, size, (12.0 * k) as i32);
+        let k = win::scale();
+        // The size it was last left at, if sensible.
+        let size = State::default_settings_path()
+            .and_then(|p| rune_cal::window_state::load_geometry(&p))
+            .filter(|g| g.w >= 340 && g.h >= 480)
+            .map_or(((420.0 * k) as i32, (720.0 * k) as i32), |g| (g.w, g.h));
+        if let Some((x, y, w, h)) = win::panel_placement(size) {
             return base.position((x, y)).physical_size((w as u32, h as u32));
         }
     }
@@ -112,43 +114,38 @@ fn main() {
     let handle = app.handle();
     app.on_ready(move |_| {
         install_tray(handle.clone());
-        // Started by Windows at sign-in: stay out of the way until the taskbar icon is clicked.
-        if std::env::args().any(|a| a == "--minimized") {
-            handle.minimize();
-        }
         install_toast_clicks(handle.clone());
     })
     .run();
 }
 
-/// Shows the panel (above the tray, when the click came from there) or minimizes it.
-fn toggle(h: &AppHandle<State>, from_click: bool) {
+/// Shows the panel above the taskbar button, or minimizes it.
+fn toggle(h: &AppHandle<State>) {
     if h.is_minimized() == Some(true) || !h.is_visible() {
         if rune_cal::window_state::just_minimized_by_focus_loss() {
             return; // this click is what took the focus away; it meant to close the panel
         }
-        #[cfg(windows)]
-        if from_click {
-            use rune_cal::placement::{place, win};
-            if let Some(work) = win::work_area() {
-                let k = win::scale();
-                let (x, y, ..) = place(work, win::cursor(), ((420.0 * k) as i32, (720.0 * k) as i32), (12.0 * k) as i32);
-                h.set_position((x, y));
-            }
-        }
-        let _ = from_click;
-        h.open();
+        open_panel(h);
     } else {
         h.minimize();
     }
+}
+
+/// Shows the panel where it belongs.
+fn open_panel(h: &AppHandle<State>) {
+    #[cfg(windows)]
+    if let Some((x, y, ..)) = rune_cal::placement::win::panel_placement(rune_cal::window_state::panel_size()) {
+        h.set_position((x, y));
+    }
+    h.open();
 }
 
 fn install_tray(h: AppHandle<State>) {
     use rune_cal::tray::{QUIT, TOGGLE, icon_rgba, menu};
     let spec = TraySpec::new("dev.runecal.app", "rune-cal", TrayIcon::rgba(32, 32, icon_rgba(32))).tooltip("rune-cal").menu(menu());
     let result = Tray::new(spec, move |ev| match ev {
-        TrayEvent::Activate { .. } => toggle(&h, true),
-        TrayEvent::Menu(id) if id == TOGGLE => toggle(&h, false),
+        TrayEvent::Activate { .. } => toggle(&h),
+        TrayEvent::Menu(id) if id == TOGGLE => toggle(&h),
         TrayEvent::Menu(id) if id == QUIT => h.quit(),
         _ => {}
     });
@@ -166,6 +163,6 @@ fn install_toast_clicks(h: AppHandle<State>) {
             let in_app = State::default_settings_path().map(|p| rune_cal_core::settings::Settings::load(&p).open_teams_zoom_in_app).unwrap_or(true);
             rune_cal::sources_state::open_link(&link, in_app);
         }
-        rune_cal::toast::Activation::Show => h.open(),
+        rune_cal::toast::Activation::Show => open_panel(&h),
     });
 }
