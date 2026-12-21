@@ -1,7 +1,8 @@
 //! The month grid that opens from the date title, with a week-number column.
 
 use jiff::ToSpan;
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{El, TextStyle, col, el, row, text};
 
 use crate::State;
@@ -34,7 +35,7 @@ pub fn date_picker(s: &State, t: &Tokens) -> El {
         .h(40.0)
         .center_y()
         .justify_between()
-        .child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(15.0, 700.0)).color(t.text))
+        .child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(15.0, 600.0)).color(t.text))
         .child(row().gap(space::S1).child(nav("pk-prev", "<", -1)).child(nav("pk-next", ">", 1)));
     let head = row()
         .w_full()

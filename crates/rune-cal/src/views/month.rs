@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use jiff::ToSpan;
 use jiff::civil::Date;
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, TextStyle, col, el, row, text};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::weeks::{FirstDay, is_weekend, month_grid, week_number};
@@ -74,7 +75,7 @@ pub fn month_view(s: &State, t: &Tokens) -> El {
         .center_y()
         .gap(space::S2)
         .child(nav("mo-prev", "<", -1))
-        .child(el().grow(1.0).center().child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(14.0, 700.0)).color(t.text)))
+        .child(el().grow(1.0).center().child(text(month.strftime("%B %Y").to_string()).font(TextStyle::new(14.0, 600.0)).color(t.text)))
         .child(nav("mo-next", ">", 1));
     let head = row()
         .w_full()

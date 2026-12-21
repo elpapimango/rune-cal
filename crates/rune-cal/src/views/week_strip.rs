@@ -1,7 +1,8 @@
 //! The S M T W T F S row with the selected day in an accent circle.
 
 use jiff::ToSpan;
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{El, TextStyle, col, el, row, text};
 
 use crate::State;

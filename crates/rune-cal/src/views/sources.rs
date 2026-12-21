@@ -1,6 +1,7 @@
 //! The calendars screen: the list of sources, and the form to add or change one.
 
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, TextStyle, col, el, row, text, text_input};
 use rune_cal_core::sync::palette_color;
 
@@ -69,7 +70,7 @@ fn empty(t: &Tokens) -> El {
         .px(24.0)
         .pt(48.0)
         .gap(space::S3)
-        .child(text("No calendars yet").font(TextStyle::new(18.0, 700.0)).color(t.text))
+        .child(text("No calendars yet").font(TextStyle::new(18.0, 600.0)).color(t.text))
         .child(text("Add a calendar from its iCal address. Google, Apple and Microsoft 365 calendars can all publish one.").font(type_::BODY).color(t.muted).wrap())
         .child(row().child(button(t, "add-calendar", "Add a calendar", true).on_press(|s: &mut State, tx: &mut Tx| {
             s.start_edit(None);

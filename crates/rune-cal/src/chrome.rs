@@ -2,7 +2,8 @@
 //! Minimize, maximize and close are Rune's own caption buttons (`Titlebar::controls`), which
 //! keep Aero Snap, Alt+Space and taskbar minimize/restore working.
 
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{ChromeInsets, El, Tx, col, el, row, text};
 
 use crate::State;

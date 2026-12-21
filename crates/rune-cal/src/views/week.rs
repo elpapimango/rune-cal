@@ -3,13 +3,14 @@
 
 use jiff::ToSpan;
 use jiff::civil::Date;
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, TextStyle, col, el, row, text};
 use rune_cal_core::layout::{Offscreen, Placed, layout_day};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::weeks::{week_number, week_start, work_week_start};
 
-use super::day::{GUTTER, NOW_LINE_PX, ROW_PX, area, cluster, px_per_min, timeline_scroll, zoom_control};
+use super::day::{GUTTER, MARGIN, NOW_LINE_PX, ROW_PX, area, cluster, px_per_min, timeline_scroll, zoom_control};
 use crate::theme::Tokens;
 use crate::{State, ViewKind, fmt};
 
@@ -65,7 +66,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         .center_y()
         .gap(space::S2)
         .child(nav("wv-prev", "<", -7))
-        .child(el().key("week-label").grow(1.0).center().child(text(week_label(s)).font(TextStyle::new(14.0, 700.0)).color(t.text)))
+        .child(el().key("week-label").grow(1.0).center().child(text(week_label(s)).font(TextStyle::new(14.0, 600.0)).color(t.text)))
         .child(nav("wv-next", ">", 7));
 
     let heads = row().w_full().pr(space::S2).child(el().w(GUTTER)).children(days.iter().map(|&d| {
@@ -117,7 +118,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         } else {
             String::new()
         };
-        el().key(format!("row-{min}")).w_full().h(ROW_PX).pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted))
+        el().key(format!("row-{min}")).w_full().h(ROW_PX).pl(space::S1).pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted))
     }));
 
     let columns = days.iter().map(|&d| {
@@ -132,7 +133,7 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
         }
         let lines = col().w_full().children((0..n_rows).map(|i| {
             let on_hour = (rs.start_min + i * rs.resolution_min).is_multiple_of(60);
-            el().w_full().h(ROW_PX).border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.border } else { t.border.alpha(0.35) })
+            el().w_full().h(ROW_PX).border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.line_hour } else { t.line_minor })
         }));
         let (day_start, _) = s.day_range(d);
         let minutes_now = ((s.now.as_second() - day_start.as_second()).max(0) / 60) as u32;
@@ -149,13 +150,13 @@ pub fn week_view(s: &State, t: &Tokens) -> El {
             let y = (minutes_now - rs.start_min) as f32 * ppm;
             el().key("now-line").pin(Some(0.0), Some(y - NOW_LINE_PX / 2.0), Some(0.0), None).h(NOW_LINE_PX).radius(NOW_LINE_PX / 2.0).fill(t.now_line)
         });
-        let layer = el().pin(Some(0.0), Some(0.0), Some(1.0), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &day_events, c, rs)));
-        el().key(format!("wv-col-{d}")).grow(1.0).min_w(0.0).h(total_px).border_sides([0.0, 0.0, 0.0, 1.0], t.border.alpha(0.5)).child(lines).children(shade).child(layer).children(now_line)
+        let layer = el().pin(Some(0.0), Some(0.0), Some(1.0), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &day_events, c, rs, true)));
+        el().key(format!("wv-col-{d}")).grow(1.0).min_w(0.0).h(total_px).border_sides([0.0, 0.0, 0.0, 1.0], t.line_hour).child(lines).children(shade).child(layer).children(now_line)
     });
 
     let canvas = row().key("day-canvas").w_full().h(total_px).pr(space::S2).child(gutter).children(columns);
     let scroll = timeline_scroll().child(canvas);
-    let mut c = col().key("week-view").w_full().grow(1.0).child(title).child(heads);
+    let mut c = col().key("week-view").px(MARGIN).w_full().grow(1.0).child(title).child(heads);
     if let Some(a) = all_day {
         c = c.child(a);
     }

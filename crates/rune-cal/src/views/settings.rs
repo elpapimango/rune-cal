@@ -1,7 +1,8 @@
 //! The settings screen: grouped cards; each setting is a label over a segmented control that
 //! fills the width, or a switch row.
 
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, col, el, row, text};
 use rune_cal_core::settings::{CloseAction, ColorBy, FocusLoss, ProxyMode, ReminderMode, Settings, ThemeChoice};
 use rune_cal_core::model::Busy;

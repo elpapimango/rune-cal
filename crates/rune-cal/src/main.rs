@@ -132,6 +132,8 @@ fn main() {
                 s.picker_open = true;
             }),
         ],
+        // The Windows interface font (installed fonts; Rune's own is the fallback).
+        families: ("Segoe UI Variable Text, Segoe UI, Inter", "Consolas"),
         ..AppSpec::new("rune-cal", (420.0, 720.0), initial_state, view)
     };
     rune::set_app_id("dev.runecal.app");

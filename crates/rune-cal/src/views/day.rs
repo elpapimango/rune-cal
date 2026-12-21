@@ -1,6 +1,7 @@
 //! The Day timeline: hour rows, event blocks, now-line, zoom buttons and all-day pills.
 
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, ScrollPos, ScrollSpec, TextStyle, Tx, WheelEvent, col, el, row, text};
 
 use crate::theme::Tokens;
@@ -9,7 +10,9 @@ use rune_cal_core::layout::{Offscreen, Placed, RowSpec, layout_day};
 use rune_cal_core::model::{Busy, Event, EventTime};
 
 pub const ROW_PX: f32 = 28.0;
-pub const GUTTER: f32 = 56.0;
+pub const GUTTER: f32 = 60.0;
+/// Space between the window edge and the timeline.
+pub const MARGIN: f32 = 8.0;
 /// The current-time line is thick enough to find at a glance.
 pub const NOW_LINE_PX: f32 = 3.0;
 
@@ -50,8 +53,8 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
             .key(format!("row-{min}"))
             .w_full()
             .h(ROW_PX)
-            .child(el().w(GUTTER).h_full().pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted)))
-            .child(el().grow(1.0).h_full().border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.border } else { t.border.alpha(0.35) }))
+            .child(el().w(GUTTER).h_full().pl(space::S1).pr(space::S2).child(text(label).font(type_::LABEL).color(t.muted)))
+            .child(el().grow(1.0).h_full().border_sides([1.0, 0.0, 0.0, 0.0], if on_hour { t.line_hour } else { t.line_minor }))
     }));
 
     // Time that has gone by is darker: a whole past day, or today up to now.
@@ -72,7 +75,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
             _ => clusters.push(vec![p]),
         }
     }
-    let layer = el().key("events").pin(Some(GUTTER), Some(0.0), Some(space::S2), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &timed, c, rs)));
+    let layer = el().key("events").pin(Some(GUTTER), Some(0.0), Some(space::S2), Some(0.0)).children(clusters.into_iter().map(|c| cluster(s, t, &timed, c, rs, false)));
 
     let now_line = (s.selected == s.today).then(|| s.minutes_since_day_start(s.now)).filter(|m| *m >= rs.start_min && *m < rs.end_min).map(|m| {
         let y = (m - rs.start_min) as f32 * ppm;
@@ -81,7 +84,7 @@ pub fn day_view(s: &State, t: &Tokens) -> El {
 
     let canvas = el().key("day-canvas").w_full().h(total_px).child(grid).children(shade).child(layer).children(now_line);
 
-    let mut scroll = timeline_scroll();
+    let mut scroll = timeline_scroll().px(MARGIN);
     if before > 0 {
         scroll = scroll.child(marker("earlier", before, t));
     }
@@ -155,7 +158,9 @@ fn zoom_button(key: &'static str, glyph: &'static str, t: &Tokens, f: fn(&mut St
         .child(text(glyph).font(TextStyle::new(16.0, 600.0)).color(t.text).a11y_hidden())
 }
 
-pub fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, rs: RowSpec) -> El {
+/// Overlapping events side by side. `narrow` (the Week view) leaves out the place and organizer, so
+/// the titles get the width.
+pub fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, rs: RowSpec, narrow: bool) -> El {
     let ppm = px_per_min(rs.resolution_min);
     let clip = |p: &Placed| {
         let top = p.top_min.max(rs.start_min);
@@ -169,14 +174,14 @@ pub fn cluster(s: &State, t: &Tokens, events: &[Event], members: Vec<&Placed>, r
         let blocks = members.iter().filter(|p| p.col == c).map(|p| {
             let (ptop, pbottom) = clip(p);
             let h = (pbottom - ptop) as f32 * ppm;
-            event_block(s, t, &events[p.event_index], h).absolute(0.0, (ptop - top) as f32 * ppm)
+            event_block(s, t, &events[p.event_index], h, narrow).absolute(0.0, (ptop - top) as f32 * ppm)
         });
         el().grow(1.0).min_w(0.0).h_full().pr(2.0).children(blocks)
     });
     row().absolute(0.0, (top - rs.start_min) as f32 * ppm).w_full().h((bottom - top) as f32 * ppm).children(columns)
 }
 
-fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
+fn event_block(s: &State, t: &Tokens, e: &Event, h: f32, narrow: bool) -> El {
     let base = Color::srgb(s.event_color(e));
     let (fill, border, fg) = match e.busy {
         Busy::Busy => (base, base, Color::WHITE),
@@ -191,15 +196,11 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
     } else {
         (fill, border, fg, base)
     };
-    let when = match (e.start, e.end) {
-        (EventTime::Timed(a), EventTime::Timed(b)) => {
-            format!("{} {}", fmt::clock(a, &s.tz), fmt::duration((b.as_second() - a.as_second()) / 60))
-        }
-        _ => String::new(),
-    };
-    let title = text(e.title.clone()).font(TextStyle::new(13.0, 700.0)).color(fg).truncate();
+    let title = text(e.title.clone()).font(TextStyle::new(13.0, 600.0)).color(fg).truncate();
     let sub = e.location.clone().unwrap_or_default();
-    let content = if h < 44.0 {
+    let content = if narrow {
+        col().w_full().min_w(0.0).child(title)
+    } else if h < 44.0 {
         row().w_full().min_w(0.0).center_y().gap(space::S2).child(title).child(text(sub).font(type_::LABEL).color(fg.alpha(0.85)).truncate())
     } else {
         let mut c = col().w_full().min_w(0.0).child(title);
@@ -207,7 +208,6 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
         if let Some(o) = &e.organizer {
             c = c.child(text(o.clone()).font(type_::LABEL).color(fg.alpha(0.85)).truncate());
         }
-        let _ = when;
         c
     };
     row()
@@ -219,7 +219,7 @@ fn event_block(s: &State, t: &Tokens, e: &Event, h: f32) -> El {
         .fill(fill)
         .border(1.0, border)
         .child(el().w(4.0).h_full().fill(base))
-        .child(el().grow(1.0).min_w(0.0).h_full().px(space::S2).py(2.0).child(content))
+        .child(el().grow(1.0).min_w(0.0).h_full().px(if narrow { 3.0 } else { space::S2 }).py(if narrow { 0.0 } else { 2.0 }).child(content))
 }
 
 /// The scrolling timeline plus the zoom buttons. Ctrl + wheel zooms (a plain wheel falls

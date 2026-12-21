@@ -1,6 +1,7 @@
 //! Search box, date title, Today button and the view menu.
 
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, TextStyle, col, el, row, text, text_input};
 
 use crate::fmt;
@@ -16,7 +17,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
         .center_y()
         .radius(18.0)
         .border(1.0, t.border)
-        .child(text_input(&s.search, type_::BODY).key("search-input").single_line().grow(1.0).min_w(0.0).on_edit(|s: &mut State| &mut s.search));
+        .child(text_input(&s.search, type_::BODY).placeholder("Search for a calendar event", t.muted).key("search-input").single_line().grow(1.0).min_w(0.0).on_edit(|s: &mut State| &mut s.search));
     let date_title = row()
         .key("date-title")
         .role("button")
@@ -33,7 +34,7 @@ pub fn header(s: &State, t: &Tokens) -> El {
             s.view_menu_open = false;
             s.picker_month = s.selected.first_of_month();
         })
-        .child(text(fmt::date_title(s.selected)).font(TextStyle::new(18.0, 700.0)).color(t.text))
+        .child(text(fmt::date_title(s.selected)).font(TextStyle::new(18.0, 600.0)).color(t.text))
         .child(text(if s.picker_open { "^" } else { "v" }).font(type_::LABEL).color(t.muted));
     let today = button("btn-today", "Today", t).on_press(|s: &mut State| {
         s.selected = s.today;

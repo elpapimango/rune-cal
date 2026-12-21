@@ -1,7 +1,8 @@
 //! Search results, shown in place of the day while the search box has text.
 
 use jiff::ToSpan;
-use rune::tok::{radius, space, type_};
+use rune::tok::{radius, space};
+use crate::theme::type_;
 use rune::{Color, El, ScrollSpec, TextStyle, col, el, row, text};
 use rune_cal_core::model::{Event, EventTime};
 use rune_cal_core::query::search;
@@ -36,7 +37,7 @@ pub fn search_results(s: &State, t: &Tokens) -> El {
         };
         if last != Some(day) {
             last = Some(day);
-            list = list.child(text(fmt::agenda_heading(day, s.today)).font(TextStyle::new(16.0, 700.0)).color(t.text).pt(space::S2));
+            list = list.child(text(fmt::agenda_heading(day, s.today)).font(TextStyle::new(16.0, 600.0)).color(t.text).pt(space::S2));
         }
         let when = match e.start {
             EventTime::Timed(ts) => fmt::clock(ts, &s.tz),
